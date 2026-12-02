@@ -7,12 +7,25 @@ const M_PER_DEG_LAT = 111132.92;
 
 const xmlParser = new XMLParser({
   ignoreAttributes: false,
-  isArray: (name) => name === 'Folder' || name === 'Placemark',
+  removeNSPrefix: true,
+  parseTagValue: false,
+  isArray: (name) => name === 'Document' || name === 'Folder' || name === 'Placemark',
   processEntities: {
     enabled: true,
     maxTotalExpansions: 100000,
   },
 });
+
+function getText(val) {
+  if (val === null || val === undefined) return '';
+  if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
+    return String(val).trim();
+  }
+  if (typeof val === 'object') {
+    if (val['#text'] !== undefined) return String(val['#text']).trim();
+  }
+  return '';
+}
 
 function extractLineStringsFromPm(pm) {
   const results = [];
@@ -20,8 +33,9 @@ function extractLineStringsFromPm(pm) {
     if (!ls) return;
     const arr = Array.isArray(ls) ? ls : [ls];
     for (const item of arr) {
-      if (item && item.coordinates) {
-        const pts = parseCoords(item.coordinates);
+      const coordStr = getText(item?.coordinates);
+      if (coordStr) {
+        const pts = parseCoords(coordStr);
         if (pts.length >= 2) results.push(pts);
       }
     }
@@ -40,8 +54,9 @@ function extractPointsFromPm(pm) {
     if (!pt) return;
     const arr = Array.isArray(pt) ? pt : [pt];
     for (const item of arr) {
-      if (item && item.coordinates) {
-        const pts = parseCoords(item.coordinates);
+      const coordStr = getText(item?.coordinates);
+      if (coordStr) {
+        const pts = parseCoords(coordStr);
         if (pts.length > 0) results.push(pts[0]);
       }
     }
@@ -54,20 +69,103 @@ function extractPointsFromPm(pm) {
   return results;
 }
 
+function extractPolygonCentroidFromPm(pm) {
+  const extractPoly = (poly) => {
+    if (!poly) return null;
+    const arr = Array.isArray(poly) ? poly : [poly];
+    for (const item of arr) {
+      const coordStr = getText(item?.outerBoundaryIs?.LinearRing?.coordinates);
+      if (coordStr) {
+        const pts = parseCoords(coordStr);
+        if (pts.length > 0) {
+          let sumLon = 0;
+          let sumLat = 0;
+          for (const p of pts) {
+            sumLon += p.lon;
+            sumLat += p.lat;
+          }
+          return { lon: sumLon / pts.length, lat: sumLat / pts.length };
+        }
+      }
+    }
+    return null;
+  };
+  const direct = extractPoly(pm.Polygon);
+  if (direct) return direct;
+  if (pm.MultiGeometry) {
+    const mgs = Array.isArray(pm.MultiGeometry) ? pm.MultiGeometry : [pm.MultiGeometry];
+    for (const mg of mgs) {
+      const c = extractPoly(mg.Polygon);
+      if (c) return c;
+    }
+  }
+  return null;
+}
+
+function extractExtendedName(pm) {
+  const ed = pm?.ExtendedData;
+  if (!ed) return '';
+  const checkEntries = (items) => {
+    const arr = Array.isArray(items) ? items : items ? [items] : [];
+    for (const it of arr) {
+      const key = String(it?.['@_name'] || '').toLowerCase();
+      if (/^(name|nama|id|code|kode|site|olt|fdt|label)$/.test(key)) {
+        const v = getText(it?.value ?? it);
+        if (v) return v;
+      }
+    }
+    return '';
+  };
+  const fromData = checkEntries(ed.Data);
+  if (fromData) return fromData;
+  const sds = Array.isArray(ed.SchemaData) ? ed.SchemaData : ed.SchemaData ? [ed.SchemaData] : [];
+  for (const sd of sds) {
+    const v = checkEntries(sd.SimpleData);
+    if (v) return v;
+  }
+  return '';
+}
+
+function isBroadContainerName(name) {
+  return /(?:^|[^A-Z])(ALL|MF|MFM|HF|HFM|SF|SFM|FEEDER|SUBFEEDER|CLUSTER|APD|KABEL|CABLE|JALUR|ROUTE|RUTE|BOUNDARY|POLE|TIANG)(?=[^A-Z]|$)/i.test(
+    name || ''
+  );
+}
+
 function isOltFolder(name) {
-  return /(?:^|[^A-Z])(OLT|MINI[\s_-]*OLT|POP|STO)(?=[^A-Z]|$)/i.test(name || '');
+  const s = (name || '').trim();
+  if (!s || /^BOUNDARY\b/i.test(s)) return false;
+  if (/^(?:NEW\s+|EXISTING\s+|TITIK\s+|LOKASI\s+)?(OLT|MINI[\s_-]*OLT|POP|STO|SHELTER)(?:[^A-Z]|$)/i.test(s)) {
+    return true;
+  }
+  if (isBroadContainerName(s)) return false;
+  return /(?:^|[^A-Z])(OLT|MINI[\s_-]*OLT|POP|STO|SHELTER)(?=[^A-Z]|$)/i.test(s);
 }
 
 function isOltPlacemarkName(name) {
-  return /(?:^|[^A-Z])(OLT|MINI[\s_-]*OLT|POP)(?=[^A-Z0-9]|$|\d)/i.test(name || '');
+  const s = (name || '').trim();
+  if (!s) return false;
+  return (
+    /MINI[\s_-]*OLT/i.test(s) ||
+    /(?:^|[^A-Z])OLT/i.test(s) ||
+    /(?:^|[^A-Z])(POP|STO)(?=[^A-Z0-9]|$|\d)/i.test(s)
+  );
 }
 
 function isFdtFolder(name) {
-  return /(?:^|[^A-Z])(FDT|ODC)(?=[^A-Z]|$)/i.test(name || '');
+  const s = (name || '').trim();
+  if (!s || /^BOUNDARY\b/i.test(s)) return false;
+  if (/^(?:NEW\s+|EXISTING\s+|TITIK\s+|LOKASI\s+|PLAN\s+)?(FDT|ODC)(?:[^A-Z]|$)/i.test(s)) {
+    return true;
+  }
+  if (isBroadContainerName(s)) return false;
+  return /(?:^|[^A-Z])(FDT|ODC)(?=[^A-Z]|$)/i.test(s);
 }
 
 function isFdtPlacemarkName(name) {
-  return /(?:^|[^A-Z])(FDT|ODC)(?=[^A-Z0-9]|$|\d)/i.test(name || '');
+  const s = (name || '').trim();
+  if (!s) return false;
+  return /(?:^|[^A-Z])(FDT|ODC)/i.test(s);
 }
 
 function isIgnoredPointFolder(name) {
@@ -82,6 +180,7 @@ function isIgnoredCableFolder(name) {
 
 /**
  * Parse a KMZ/KML file specifically extracting OLTs, FDTs, and active cable LineStrings.
+ * Handles nested <Document> elements (e.g. merged Google Earth KML/KMZ files).
  */
 async function parseNetworkFile(buffer, filename = 'input.kmz') {
   let kmlText = null;
@@ -99,12 +198,18 @@ async function parseNetworkFile(buffer, filename = 'input.kmz') {
   }
 
   const parsed = xmlParser.parse(kmlText);
-  const doc = parsed?.kml?.Document || parsed?.kml;
-  if (!doc) {
+  const kmlRoot = parsed?.kml;
+  if (!kmlRoot) {
     throw new Error(`Struktur KML tidak valid pada file ${filename}`);
   }
 
-  const docName = (doc.name || filename).toString().trim();
+  const rootDocs = kmlRoot.Document || [];
+  const rootFolders = kmlRoot.Folder || [];
+  const rootPlacemarks = kmlRoot.Placemark || [];
+
+  const firstDocName = rootDocs.length > 0 ? getText(rootDocs[0].name) : '';
+  const docName = firstDocName || filename;
+
   const state = {
     filename,
     docName,
@@ -112,60 +217,86 @@ async function parseNetworkFile(buffer, filename = 'input.kmz') {
     olts: [],
     fdts: [],
     cables: [],
+    folderNames: new Set(),
+    samplePointNames: [],
   };
 
-  const topFolders = doc.Folder || [];
-  if (topFolders.length > 0) {
-    const firstTop = (topFolders[0].name || '').toString().trim();
-    if (
-      firstTop &&
-      !/^(LINE|SEGMENT|SEG|NEW POLE|EXISTING POLE|FDT|FAT|OLT|SLACK|BOUNDARY|HP )/i.test(firstTop)
-    ) {
-      state.clusterName = firstTop;
+  if (rootDocs.length === 1) {
+    const topFolders = rootDocs[0].Folder || [];
+    if (topFolders.length > 0) {
+      const firstTop = getText(topFolders[0].name);
+      if (
+        firstTop &&
+        !/^(LINE|SEGMENT|SEG|NEW POLE|EXISTING POLE|FDT|FAT|OLT|SLACK|BOUNDARY|HP )/i.test(firstTop)
+      ) {
+        state.clusterName = firstTop;
+      }
     }
   }
 
   function walk(node, folderPath, isRoot = false) {
-    const fName = isRoot ? '' : (node.name || '').toString().trim();
+    if (!node || typeof node !== 'object') return;
+
+    const fName = isRoot ? '' : getText(node.name);
+    if (fName) state.folderNames.add(fName);
     const curPath = fName ? [...folderPath, fName] : folderPath;
+
     const insideIgnoredCable = curPath.some((p) => isIgnoredCableFolder(p));
     const insideIgnoredPoint = curPath.some((p) => isIgnoredPointFolder(p));
-    const inOltFolder = isOltFolder(fName);
-    const inFdtFolder = isFdtFolder(fName);
+    const parentFolderName = curPath.length >= 2 ? curPath[curPath.length - 2] : '';
+    const inOltContext =
+      isOltFolder(fName) ||
+      (!insideIgnoredPoint && !isBroadContainerName(fName) && isOltFolder(parentFolderName));
+    const inFdtContext =
+      isFdtFolder(fName) ||
+      (!insideIgnoredPoint && !isBroadContainerName(fName) && isFdtFolder(parentFolderName));
 
     const placemarks = node.Placemark || [];
     for (const pm of placemarks) {
-      const pmName = (pm.name || '').toString().trim();
-
-      // Extract Points (OLT / FDT)
+      const pmName = getText(pm.name) || extractExtendedName(pm);
       const pts = extractPointsFromPm(pm);
-      if (pts.length > 0) {
-        const coord = pts[0];
-        if (inOltFolder || (!insideIgnoredPoint && !inFdtFolder && isOltPlacemarkName(pmName))) {
-          state.olts.push({
-            name: pmName || fName || 'OLT',
-            folder: fName || 'ROOT',
-            sourceFile: filename,
-            clusterName: state.clusterName,
-            coord,
-          });
-        } else if (
-          inFdtFolder ||
-          (!insideIgnoredPoint && !inOltFolder && isFdtPlacemarkName(pmName))
-        ) {
-          state.fdts.push({
-            name: pmName || fName || 'FDT',
-            folder: fName || 'ROOT',
-            sourceFile: filename,
-            clusterName: state.clusterName,
-            coord,
-          });
+      const lines = extractLineStringsFromPm(pm);
+
+      // Extract Points (or Polygon centroid for OLT/FDT shelters when no Point/LineString exists)
+      let pointCoord = pts.length > 0 ? pts[0] : null;
+      if (!pointCoord && lines.length === 0 && !insideIgnoredPoint) {
+        if (inOltContext || inFdtContext || isOltPlacemarkName(pmName) || isFdtPlacemarkName(pmName)) {
+          pointCoord = extractPolygonCentroidFromPm(pm);
+        }
+      }
+
+      if (pointCoord) {
+        if (state.samplePointNames.length < 15 && pmName && !insideIgnoredPoint) {
+          state.samplePointNames.push(`${pmName}${fName ? ` [${fName}]` : ''}`);
+        }
+        const looksLikeOlt = isOltPlacemarkName(pmName);
+        const looksLikeFdt = isFdtPlacemarkName(pmName);
+
+        if (looksLikeOlt || (inOltContext && !looksLikeFdt && !inFdtContext)) {
+          if (!insideIgnoredPoint || inOltContext) {
+            state.olts.push({
+              name: pmName || fName || 'OLT',
+              folder: fName || 'ROOT',
+              sourceFile: filename,
+              clusterName: state.clusterName,
+              coord: pointCoord,
+            });
+          }
+        } else if (looksLikeFdt || (inFdtContext && !looksLikeOlt)) {
+          if (!insideIgnoredPoint || inFdtContext) {
+            state.fdts.push({
+              name: pmName || fName || 'FDT',
+              folder: fName || 'ROOT',
+              sourceFile: filename,
+              clusterName: state.clusterName,
+              coord: pointCoord,
+            });
+          }
         }
       }
 
       // Extract Cable LineStrings
       if (!insideIgnoredCable && !/^(SW-|SLING|BOUNDARY)/i.test(pmName)) {
-        const lines = extractLineStringsFromPm(pm);
         for (const linePts of lines) {
           const len2D = lineLengthMeters(linePts);
           if (len2D <= 0.05) continue;
@@ -181,13 +312,23 @@ async function parseNetworkFile(buffer, filename = 'input.kmz') {
       }
     }
 
+    // Recurse into BOTH nested <Document> AND <Folder> elements!
+    const subDocs = node.Document || [];
+    for (const subDoc of subDocs) {
+      walk(subDoc, curPath, false);
+    }
     const subFolders = node.Folder || [];
     for (const sub of subFolders) {
       walk(sub, curPath, false);
     }
   }
 
-  walk(doc, [], true);
+  for (const d of rootDocs) walk(d, [], true);
+  for (const f of rootFolders) walk(f, [], false);
+  if (rootPlacemarks.length > 0) {
+    walk({ Placemark: rootPlacemarks }, [], true);
+  }
+
   return state;
 }
 
@@ -712,6 +853,8 @@ async function calculateOltToFdt(files, options = {}) {
       oltCount: parsed.olts.length,
       fdtCount: parsed.fdts.length,
       cableCount: parsed.cables.length,
+      folderSample: Array.from(parsed.folderNames).slice(0, 12),
+      pointSample: parsed.samplePointNames.slice(0, 10),
     });
   }
 
@@ -728,16 +871,23 @@ async function calculateOltToFdt(files, options = {}) {
   }
   if (allOlts.length === 0) {
     reasons.push(
-      'Titik OLT tidak ditemukan. Pastikan ada Placemark Point di dalam folder bernama "OLT" / "POP" atau nama Placemark mengandung kata "OLT" (contoh: OLT BALUN).'
+      'Titik OLT tidak ditemukan. Pastikan ada Placemark Point/Polygon di dalam folder bernama "OLT" / "POP" / "STO" atau nama Placemark mengandung kata "OLT" (contoh: OLT BALUN).'
     );
   }
   if (allFdts.length === 0) {
     reasons.push(
-      'Titik FDT tidak ditemukan. Pastikan ada Placemark Point di dalam folder bernama "FDT" / "ODC" atau nama Placemark mengandung kata "FDT" (contoh: FDT-01).'
+      'Titik FDT tidak ditemukan. Pastikan ada Placemark Point/Polygon di dalam folder bernama "FDT" / "ODC" atau nama Placemark mengandung kata "FDT" (contoh: FDT-01).'
     );
   }
 
   if (reasons.length > 0) {
+    for (const fsItem of fileSummaries) {
+      const fList = fsItem.folderSample.length > 0 ? fsItem.folderSample.join(', ') : '(tidak ada folder)';
+      const pList = fsItem.pointSample.length > 0 ? fsItem.pointSample.join(', ') : '(tidak ada titik non-pole)';
+      reasons.push(
+        `Info file "${fsItem.filename}": ${fsItem.cableCount} jalur kabel, folder terbaca: ${fList} | contoh titik terbaca: ${pList}.`
+      );
+    }
     const errorHeadline =
       allCables.length === 0
         ? 'Tidak ditemukan jalur kabel pada file KMZ/KML yang diunggah.'
