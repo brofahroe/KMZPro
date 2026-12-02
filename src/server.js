@@ -459,6 +459,73 @@ app.post('/api/split-export', upload.single('kmzFile'), async (req, res) => {
   }
 });
 
+function parseOltFdtOptions(body = {}) {
+  const intersectionTolerance = parseFloat(body.intersectionTolerance);
+  const deviceSnapMeters = parseFloat(body.deviceSnapMeters);
+  const outputFormat = body.outputFormat === 'kmz' ? 'kmz' : 'csv';
+  return {
+    intersectionTolerance:
+      Number.isFinite(intersectionTolerance) && intersectionTolerance >= 0
+        ? intersectionTolerance
+        : 15.0,
+    deviceSnapMeters:
+      Number.isFinite(deviceSnapMeters) && deviceSnapMeters > 0
+        ? deviceSnapMeters
+        : 50.0,
+    outputFormat,
+  };
+}
+
+app.post('/api/oltfdt-analyze', upload.array('kmzFiles', 500), async (req, res) => {
+  try {
+    if (!req.files || req.files.length === 0) {
+      return res.status(400).json({ error: 'Pilih minimal 1 file KMZ/KML.' });
+    }
+    const { calculateOltToFdt } = require('./oltFdtCalculator');
+    const result = await calculateOltToFdt(req.files, parseOltFdtOptions(req.body));
+    res.json({
+      ok: result.ok,
+      error: result.error,
+      reasons: result.reasons,
+      summary: result.summary,
+      fileSummaries: result.fileSummaries,
+      olts: result.olts,
+      intersections: result.intersections,
+      results: result.results,
+    });
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Gagal menghitung jarak OLT ke FDT.' });
+  }
+});
+
+app.post('/api/oltfdt-export', upload.array('kmzFiles', 500), async (req, res) => {
+  try {
+    if (!req.files || req.files.length === 0) {
+      return res.status(400).json({ error: 'Pilih minimal 1 file KMZ/KML.' });
+    }
+    const opts = parseOltFdtOptions(req.body);
+    const { calculateOltToFdt } = require('./oltFdtCalculator');
+    const result = await calculateOltToFdt(req.files, opts);
+
+    if (opts.outputFormat === 'kmz') {
+      if (!result.kmzBuffer) {
+        return res.status(400).json({
+          error: result.error || 'Tidak ada jalur yang dapat diekspor ke KMZ.',
+        });
+      }
+      res.setHeader('Content-Type', 'application/vnd.google-earth.kmz');
+      res.setHeader('Content-Disposition', 'attachment; filename="Jalur_OLT_FDT.kmz"');
+      return res.send(result.kmzBuffer);
+    }
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="Jarak_OLT_FDT.csv"');
+    res.send(result.csvBuffer);
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Gagal mengekspor hasil jarak OLT ke FDT.' });
+  }
+});
+
 app.use((err, req, res, next) => {
   const message =
     err?.code === 'LIMIT_UNEXPECTED_FILE' || err?.code === 'LIMIT_FILE_COUNT'

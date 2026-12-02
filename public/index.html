@@ -483,12 +483,12 @@
         bottom: 0;
         z-index: 50;
         display: grid;
-        grid-template-columns: repeat(6, 1fr);
+        grid-template-columns: repeat(7, 1fr);
         background: rgba(15, 23, 42, 0.94);
         backdrop-filter: blur(16px);
         -webkit-backdrop-filter: blur(16px);
         border-top: 1px solid rgba(51, 65, 85, 0.9);
-        padding: 4px 4px max(6px, env(safe-area-inset-bottom));
+        padding: 4px 2px max(6px, env(safe-area-inset-bottom));
         box-shadow: 0 -6px 20px rgba(2, 6, 23, 0.45);
       }
 
@@ -499,11 +499,11 @@
         align-items: center;
         justify-content: center;
         gap: 3px;
-        padding: 6px 2px;
+        padding: 6px 1px;
         border-radius: 10px;
         background: transparent;
         color: var(--muted);
-        font-size: 0.65rem;
+        font-size: 0.6rem;
         font-weight: 600;
         line-height: 1.1;
         min-height: 50px;
@@ -644,6 +644,55 @@
       font-weight: 600;
       background: rgba(56, 189, 248, 0.15);
       color: var(--primary);
+    }
+
+    .pill-ok {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      background: rgba(34, 197, 94, 0.16);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+
+    .pill-err {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+
+    .diag-error-card {
+      background: rgba(239, 68, 68, 0.11);
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 18px;
+    }
+
+    .diag-error-card h3 {
+      font-size: 0.98rem;
+      color: #fecaca;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .diag-error-card ul {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.86rem;
+      color: #fee2e2;
+      line-height: 1.48;
     }
 
     .tabs {
@@ -1121,6 +1170,10 @@
       <button class="tab-btn" data-tab="splitkmz" role="tab" aria-selected="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M7.5 12h4l5-5"/><path d="M11.5 12l5 5"/></svg>
         <span>Line Parser (Split Hasbel)</span>
+      </button>
+      <button class="tab-btn" data-tab="oltfdt" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
+        <span>Jarak OLT → FDT</span>
       </button>
     </div>
 
@@ -2280,6 +2333,191 @@
         </div>
       </section>
     </div>
+
+    <div id="tab-oltfdt" class="tab-panel hidden">
+      <div class="subview-bar">
+        <div class="subview-meta">
+          <span class="subview-badge">Tab 7</span>
+          <span class="subview-title">Hitung Jarak OLT → FDT</span>
+        </div>
+        <div class="subview-switch" role="tablist" aria-label="Tampilan Jarak OLT ke FDT">
+          <button type="button" class="subview-btn active" data-subview="work" aria-selected="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+            <span>Alat</span>
+          </button>
+          <button type="button" class="subview-btn" data-subview="guide" aria-selected="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+            <span>Cara Penggunaan</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="tab-work-view">
+        <div class="card">
+          <div style="margin-bottom:14px;">
+            <h2 style="font-size:1.15rem;">Hitung Jarak OLT ke FDT (Multi-File KMZ/KML)</h2>
+            <p style="font-size:0.85rem; color:var(--muted);">Unggah gabungan file KMZ/KML (OLT / Hub Feeder / Main Feeder / Subfeeder / Cluster FDT) untuk menelusuri jarak rute terpendek mengikuti jalur kabel yang saling bersilangan.</p>
+          </div>
+
+          <div class="upload-grid">
+            <div id="oltFdtDropzone" class="dropzone">
+              <div>🛰️ Tarik &amp; lepaskan <strong>banyak file .kmz / .kml</strong> sekaligus di sini</div>
+              <div style="font-size:0.82rem; color:var(--muted);">Misal: KMZ OLT + Hub/Main Feeder + Subfeeder + Cluster FDT (maks. 500 file)</div>
+              <div id="oltFdtFileNames" class="file-name"></div>
+              <input type="file" id="oltFdtInput" accept=".kmz,.kml" multiple class="hidden" />
+            </div>
+
+            <div class="options-box">
+              <h3>Parameter Penelusuran Jalur</h3>
+              <div class="form-group">
+                <label for="oltFdtIntersectTol">Toleransi Persilangan Kabel (m)</label>
+                <input type="number" id="oltFdtIntersectTol" value="15" min="0" max="500" step="1" />
+              </div>
+              <div class="form-group">
+                <label for="oltFdtSnapTol">Toleransi Snap OLT / FDT ke Kabel (m)</label>
+                <input type="number" id="oltFdtSnapTol" value="50" min="1" max="1000" step="5" />
+              </div>
+              <div class="actions">
+                <button id="btnOltFdtAnalyze" class="btn-primary" disabled>Hitung Jarak OLT → FDT</button>
+                <button id="btnOltFdtExportCsv" class="btn-success" disabled>Download CSV</button>
+                <button id="btnOltFdtExportKmz" class="btn-secondary" disabled>Download Jalur (.kmz)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="oltFdtErrorBox" class="diag-error-card hidden" role="alert">
+          <h3 id="oltFdtErrorTitle">⚠️ Terjadi Masalah Konektivitas Jalur Kabel</h3>
+          <ul id="oltFdtErrorReasons"></ul>
+        </div>
+
+        <div id="oltFdtResultSection" class="hidden">
+          <div id="oltFdtKpiGrid" class="kpi-grid"></div>
+
+          <div class="card">
+            <div class="toolbar">
+              <div class="toolbar-left">
+                <input type="text" id="oltFdtSearch" placeholder="Cari OLT, FDT, file, jalur kabel, atau alasan..." />
+                <select id="oltFdtStatusFilter">
+                  <option value="ALL">Semua Status</option>
+                  <option value="OK">Terhubung</option>
+                  <option value="ERR">Terputus / Error</option>
+                </select>
+              </div>
+              <div id="oltFdtRowCounter" style="font-size:0.85rem; color:var(--muted);"></div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>NO</th>
+                    <th>OLT</th>
+                    <th>FDT</th>
+                    <th>FILE / CLUSTER</th>
+                    <th class="num">STATUS</th>
+                    <th class="num">JARAK (m)</th>
+                    <th class="num">JARAK (km)</th>
+                    <th class="num">PERSILANGAN</th>
+                    <th>RINCIAN JALUR KABEL / ALASAN ERROR</th>
+                  </tr>
+                </thead>
+                <tbody id="oltFdtTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <section class="tab-guide-view guide-page hidden" aria-label="Cara Penggunaan Hitung Jarak OLT ke FDT">
+        <div class="guide-hero">
+          <div class="guide-hero-top">
+            <div>
+              <h2>📖 Cara Penggunaan — Hitung Jarak OLT → FDT</h2>
+              <p>Hitung jarak aktual dari titik <strong>OLT</strong> menuju setiap titik <strong>FDT</strong> mengikuti jalur kabel (<span class="guide-code">LineString</span>) lintas banyak file KMZ/KML. Sistem otomatis mendeteksi titik persilangan antar kabel serta menampilkan pesan error dan alasan spesifik (termasuk jarak celah dalam meter) bila jalur kabel tidak saling bersilangan atau terputus.</p>
+            </div>
+          </div>
+          <div class="guide-pills">
+            <span class="guide-pill">Input: <strong>Multi-file .kmz / .kml</strong> (OLT + Feeder + Cluster)</span>
+            <span class="guide-pill">Metode: <strong>Graf Jalur Kabel + Dijkstra Terpendek</strong></span>
+            <span class="guide-pill">Output: <strong>Jarak_OLT_FDT.csv</strong> &amp; <strong>Jalur_OLT_FDT.kmz</strong></span>
+          </div>
+        </div>
+
+        <div class="guide-card">
+          <h3>🧭 Langkah-Langkah Penggunaan</h3>
+          <div class="guide-steps">
+            <div class="guide-step">
+              <span class="guide-step-num">1</span>
+              <div>
+                <h4>Unggah Semua File KMZ / KML</h4>
+                <p>Pilih sekaligus seluruh file jaringan yang saling terhubung: misalnya KMZ <strong>OLT / Hub Feeder</strong>, <strong>Main Feeder</strong>, <strong>Subfeeder</strong>, dan <strong>Cluster (FDT)</strong>.</p>
+              </div>
+            </div>
+            <div class="guide-step">
+              <span class="guide-step-num">2</span>
+              <div>
+                <h4>Atur Toleransi Persilangan &amp; Snap</h4>
+                <p>Sesuaikan <strong>Toleransi Persilangan Kabel</strong> (default <span class="guide-code">15 m</span>) untuk jarak celah antar dua garis kabel, dan <strong>Toleransi Snap OLT/FDT</strong> (default <span class="guide-code">50 m</span>) dari pin perangkat ke garis kabel.</p>
+              </div>
+            </div>
+            <div class="guide-step">
+              <span class="guide-step-num">3</span>
+              <div>
+                <h4>Klik "Hitung Jarak OLT → FDT"</h4>
+                <p>Sistem membangun graf seluruh jalur kabel beserta titik persilangannya, lalu menghitung rute terpendek dari OLT ke tiap FDT.</p>
+              </div>
+            </div>
+            <div class="guide-step">
+              <span class="guide-step-num">4</span>
+              <div>
+                <h4>Periksa Hasil atau Diagnostik Error</h4>
+                <p>Bila jalur terhubung, lihat jarak (m &amp; km), jumlah persilangan, dan urutan kabel yang dilalui. Bila tidak ada kabel yang bersilangan atau FDT terputus, panel error merah menampilkan alasan lengkap beserta jarak celah terdekatnya.</p>
+              </div>
+            </div>
+            <div class="guide-step">
+              <span class="guide-step-num">5</span>
+              <div>
+                <h4>Download CSV atau Jalur (.kmz)</h4>
+                <p>Unduh rekap tabel ke <span class="guide-code">Jarak_OLT_FDT.csv</span> atau unduh <span class="guide-code">Jalur_OLT_FDT.kmz</span> untuk mengecek visualisasi jalur OLT → FDT &amp; titik persilangan langsung di Google Earth.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="guide-two-col">
+          <div class="guide-card">
+            <h3>⚙️ Deteksi Otomatis OLT, FDT &amp; Kabel</h3>
+            <ul class="guide-list">
+              <li><strong>Deteksi OLT:</strong> Mengenali Placemark Point di dalam folder <span class="guide-code">OLT</span> / <span class="guide-code">MINI OLT</span> / <span class="guide-code">POP</span> / <span class="guide-code">STO</span>, atau Placemark Point dengan nama mengandung <span class="guide-code">OLT</span> / <span class="guide-code">POP</span>.</li>
+              <li><strong>Deteksi FDT:</strong> Mengenali Placemark Point di dalam folder <span class="guide-code">FDT</span> / <span class="guide-code">ODC</span>, atau Placemark Point dengan nama mengandung <span class="guide-code">FDT</span> / <span class="guide-code">ODC</span>.</li>
+              <li><strong>Jalur Kabel Aktif:</strong> Membaca semua <span class="guide-code">LineString</span> di luar folder <span class="guide-code">BOUNDARY</span>, <span class="guide-code">HP</span>, <span class="guide-code">DROP</span>, dan <span class="guide-code">SLING</span>.</li>
+            </ul>
+          </div>
+
+          <div class="guide-card">
+            <h3>🚨 Jenis Pesan Error &amp; Alasannya</h3>
+            <ul class="guide-list">
+              <li><strong>Kabel Tidak Bersilangan:</strong> Menampilkan pasangan kabel &amp; nama file terdekat beserta jarak celah aktual (m) yang melebihi batas toleransi persilangan.</li>
+              <li><strong>OLT / FDT Terlalu Jauh dari Kabel:</strong> Menyebutkan nama OLT/FDT, nama kabel terdekat, dan jarak aktualnya terhadap batas snap perangkat.</li>
+              <li><strong>OLT / FDT / Kabel Tidak Ditemukan:</strong> Memberi tahu elemen mana yang belum ada di dalam kumpulan file KMZ/KML yang diunggah.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="guide-tips">
+          <h3>💡 Tips &amp; Catatan Penting</h3>
+          <ul>
+            <li>Jika kabel antar file berhenti berdekatan di tiang yang sama namun tidak benar-benar menyentuh (misal selisih 8–12 m di Google Earth), toleransi default <strong>15 m</strong> akan tetap menyambungkannya secara otomatis.</li>
+            <li>Jika muncul error celah kabel (misal <em>celah terdekat 28,4 m</em>), periksa sambungan kabel di Google Earth atau naikkan sementara <strong>Toleransi Persilangan Kabel</strong> agar bisa ditelusuri.</li>
+          </ul>
+        </div>
+
+        <div class="guide-footer">
+          <button type="button" class="btn-primary btn-back-work">← Kembali ke Alat Jarak OLT → FDT</button>
+        </div>
+      </section>
+    </div>
   </div>
 
   <nav class="bottom-nav" aria-label="Navigasi Mobile KMZPro">
@@ -2306,6 +2544,10 @@
     <button class="bottom-nav-btn" data-tab="splitkmz" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M7.5 12h4l5-5"/><path d="M11.5 12l5 5"/></svg>
       <span>Hasbel</span>
+    </button>
+    <button class="bottom-nav-btn" data-tab="oltfdt" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
+      <span>OLT-FDT</span>
     </button>
   </nav>
 
@@ -3835,6 +4077,222 @@
         )
         .join('');
     }
+
+    // --- Hitung Jarak OLT -> FDT (Multi-File) ---
+    const oltFdtDropzone = document.getElementById('oltFdtDropzone');
+    const oltFdtInput = document.getElementById('oltFdtInput');
+    const oltFdtFileNames = document.getElementById('oltFdtFileNames');
+    const btnOltFdtAnalyze = document.getElementById('btnOltFdtAnalyze');
+    const btnOltFdtExportCsv = document.getElementById('btnOltFdtExportCsv');
+    const btnOltFdtExportKmz = document.getElementById('btnOltFdtExportKmz');
+    const oltFdtErrorBox = document.getElementById('oltFdtErrorBox');
+    const oltFdtErrorTitle = document.getElementById('oltFdtErrorTitle');
+    const oltFdtErrorReasons = document.getElementById('oltFdtErrorReasons');
+    const oltFdtResultSection = document.getElementById('oltFdtResultSection');
+    const oltFdtKpiGrid = document.getElementById('oltFdtKpiGrid');
+    const oltFdtSearch = document.getElementById('oltFdtSearch');
+    const oltFdtStatusFilter = document.getElementById('oltFdtStatusFilter');
+    const oltFdtRowCounter = document.getElementById('oltFdtRowCounter');
+    const oltFdtTableBody = document.getElementById('oltFdtTableBody');
+
+    let oltFdtFiles = [];
+    let currentOltFdtData = null;
+
+    function setOltFdtFiles(fileList) {
+      const arr = Array.from(fileList || []).filter((f) => /\.(kmz|kml)$/i.test(f.name));
+      if (arr.length === 0) return;
+      oltFdtFiles = arr;
+      currentOltFdtData = null;
+      const previewNames = arr.slice(0, 3).map((f) => f.name).join(', ');
+      const extra = arr.length > 3 ? ` +${arr.length - 3} lainnya` : '';
+      oltFdtFileNames.textContent = `Terpilih ${arr.length} file: ${previewNames}${extra}`;
+      btnOltFdtAnalyze.disabled = false;
+      btnOltFdtExportCsv.disabled = false;
+      btnOltFdtExportKmz.disabled = false;
+      oltFdtErrorBox.classList.add('hidden');
+      hideAlert();
+    }
+
+    oltFdtDropzone.addEventListener('click', () => oltFdtInput.click());
+    oltFdtInput.addEventListener('change', (e) => setOltFdtFiles(e.target.files));
+    oltFdtDropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      oltFdtDropzone.classList.add('dragover');
+    });
+    oltFdtDropzone.addEventListener('dragleave', () => oltFdtDropzone.classList.remove('dragover'));
+    oltFdtDropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      oltFdtDropzone.classList.remove('dragover');
+      if (e.dataTransfer.files.length > 0) setOltFdtFiles(e.dataTransfer.files);
+    });
+
+    function buildOltFdtFormData(outputFormat = null) {
+      const fd = new FormData();
+      for (const f of oltFdtFiles) {
+        fd.append('kmzFiles', f);
+      }
+      fd.append('intersectionTolerance', document.getElementById('oltFdtIntersectTol').value);
+      fd.append('deviceSnapMeters', document.getElementById('oltFdtSnapTol').value);
+      if (outputFormat) fd.append('outputFormat', outputFormat);
+      return fd;
+    }
+
+    btnOltFdtAnalyze.addEventListener('click', async () => {
+      if (oltFdtFiles.length === 0) return;
+      hideAlert();
+      oltFdtErrorBox.classList.add('hidden');
+      btnOltFdtAnalyze.disabled = true;
+      btnOltFdtAnalyze.textContent = 'Menelusuri Jalur...';
+      try {
+        const res = await fetch('/api/oltfdt-analyze', {
+          method: 'POST',
+          body: buildOltFdtFormData(),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Gagal menghitung jarak OLT ke FDT');
+        currentOltFdtData = data;
+        renderOltFdtResult(data);
+      } catch (err) {
+        showAlert(err.message, 'error');
+      } finally {
+        btnOltFdtAnalyze.disabled = false;
+        btnOltFdtAnalyze.textContent = 'Hitung Jarak OLT → FDT';
+      }
+    });
+
+    async function downloadOltFdt(format, btnEl, origLabel) {
+      if (oltFdtFiles.length === 0) return;
+      hideAlert();
+      btnEl.disabled = true;
+      btnEl.textContent = 'Menyiapkan...';
+      try {
+        const res = await fetch('/api/oltfdt-export', {
+          method: 'POST',
+          body: buildOltFdtFormData(format),
+        });
+        if (!res.ok) {
+          const data = await res.json();
+          throw new Error(data.error || 'Gagal mengekspor hasil');
+        }
+        const blob = await res.blob();
+        const disp = res.headers.get('Content-Disposition') || '';
+        const match = disp.match(/filename="([^"]+)"/);
+        const filename = match ? match[1] : format === 'kmz' ? 'Jalur_OLT_FDT.kmz' : 'Jarak_OLT_FDT.csv';
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        showAlert(err.message, 'error');
+      } finally {
+        btnEl.disabled = false;
+        btnEl.textContent = origLabel;
+      }
+    }
+
+    btnOltFdtExportCsv.addEventListener('click', () =>
+      downloadOltFdt('csv', btnOltFdtExportCsv, 'Download CSV')
+    );
+    btnOltFdtExportKmz.addEventListener('click', () =>
+      downloadOltFdt('kmz', btnOltFdtExportKmz, 'Download Jalur (.kmz)')
+    );
+
+    function renderOltFdtResult(data) {
+      if (!data.ok && data.error) {
+        oltFdtErrorTitle.textContent = `⚠️ ${data.error}`;
+        const reasonsList = data.reasons && data.reasons.length > 0 ? data.reasons : [data.error];
+        oltFdtErrorReasons.innerHTML = reasonsList.map((r) => `<li>${escHtml(r)}</li>`).join('');
+        oltFdtErrorBox.classList.remove('hidden');
+        showAlert(data.error, 'error');
+      } else {
+        oltFdtErrorBox.classList.add('hidden');
+        hideAlert();
+      }
+
+      oltFdtResultSection.classList.remove('hidden');
+      const s = data.summary;
+      const kpis = [
+        { label: 'OLT Terdeteksi', value: s.oltCount, sub: `dari ${s.fileCount} file KMZ/KML` },
+        {
+          label: 'FDT Terhubung',
+          value: `${s.connectedCount} / ${s.fdtCount}`,
+          sub: s.disconnectedCount > 0 ? `${s.disconnectedCount} terputus` : 'semua terhubung',
+        },
+        { label: 'Jalur Kabel', value: s.cableCount, sub: 'LineString aktif' },
+        {
+          label: 'Persilangan Kabel',
+          value: s.intersectionCount,
+          sub: `${s.crossFileIntersectionCount} antar-file (≤ ${s.intersectionTolerance} m)`,
+        },
+        {
+          label: 'Jarak Rata-Rata',
+          value: s.avgDistanceMeters !== null ? `${s.avgDistanceMeters} m` : '-',
+          sub:
+            s.minDistanceMeters !== null
+              ? `Min: ${s.minDistanceMeters} m | Maks: ${s.maxDistanceMeters} m`
+              : 'belum ada rute terhubung',
+        },
+      ];
+      oltFdtKpiGrid.innerHTML = kpis
+        .map(
+          (k) => `<div class="kpi"><div class="label">${escHtml(k.label)}</div><div class="value">${escHtml(k.value)}</div><div class="sub">${escHtml(k.sub)}</div></div>`
+        )
+        .join('');
+
+      renderOltFdtTable();
+    }
+
+    function renderOltFdtTable() {
+      if (!currentOltFdtData) return;
+      const rows = currentOltFdtData.results || [];
+      const q = oltFdtSearch.value.trim().toLowerCase();
+      const statusVal = oltFdtStatusFilter.value;
+
+      const filtered = rows.filter((r) => {
+        if (statusVal === 'OK' && !r.connected) return false;
+        if (statusVal === 'ERR' && r.connected) return false;
+        if (!q) return true;
+        return (
+          (r.oltName || '').toLowerCase().includes(q) ||
+          (r.fdtName || '').toLowerCase().includes(q) ||
+          (r.fdtFile || '').toLowerCase().includes(q) ||
+          (r.clusterName || '').toLowerCase().includes(q) ||
+          (r.routeSummary || '').toLowerCase().includes(q) ||
+          (r.reason || '').toLowerCase().includes(q)
+        );
+      });
+
+      oltFdtRowCounter.textContent = `Menampilkan ${filtered.length} dari ${rows.length} FDT`;
+      if (filtered.length === 0) {
+        oltFdtTableBody.innerHTML =
+          '<tr><td colspan="9" style="text-align:center; color:var(--muted);">Tidak ada data FDT yang ditampilkan.</td></tr>';
+        return;
+      }
+
+      oltFdtTableBody.innerHTML = filtered
+        .map(
+          (r, idx) => `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><strong>${escHtml(r.oltName || '-')}</strong></td>
+            <td><strong>${escHtml(r.fdtName)}</strong></td>
+            <td>${escHtml(r.fdtFile)}</td>
+            <td class="num">${r.connected ? '<span class="pill-ok">TERHUBUNG</span>' : '<span class="pill-err">TERPUTUS</span>'}</td>
+            <td class="num" style="font-weight:700; color:${r.connected ? 'var(--primary)' : 'var(--muted)'};">${r.connected ? `${r.distanceMeters} m` : '-'}</td>
+            <td class="num">${r.connected ? `${r.distanceKm} km` : '-'}</td>
+            <td class="num">${r.connected ? `${r.junctionCount}×` : '-'}</td>
+            <td class="remark" style="color:${r.connected ? 'var(--muted)' : '#fca5a5'};">${escHtml(r.connected ? r.routeSummary : r.reason)}</td>
+          </tr>`
+        )
+        .join('');
+    }
+
+    oltFdtSearch.addEventListener('input', renderOltFdtTable);
+    oltFdtStatusFilter.addEventListener('change', renderOltFdtTable);
   </script>
 </body>
 
