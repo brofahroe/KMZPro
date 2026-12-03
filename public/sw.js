@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kmzpro-shell-v7';
+const CACHE_NAME = 'kmzpro-shell-v8';
 const APP_SHELL = [
   '/',
   '/index.html',
