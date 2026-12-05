@@ -174,6 +174,10 @@ function isIgnoredPointFolder(name) {
   );
 }
 
+function isPoleFolder(name) {
+  return /^(NEW\s+POLE|EXISTING\s+POLE|POLE\b|TIANG\b)/i.test((name || '').trim());
+}
+
 function isIgnoredCableFolder(name) {
   return /^(BOUNDARY\b|HP\b|.*\bDROP\b|.*\bSLING\b)/i.test((name || '').trim());
 }
@@ -216,6 +220,7 @@ async function parseNetworkFile(buffer, filename = 'input.kmz') {
     clusterName: docName,
     olts: [],
     fdts: [],
+    poles: [],
     cables: [],
     folderNames: new Set(),
     samplePointNames: [],
@@ -292,6 +297,12 @@ async function parseNetworkFile(buffer, filename = 'input.kmz') {
               coord: pointCoord,
             });
           }
+        } else if (isPoleFolder(fName) && pmName) {
+          state.poles.push({
+            name: pmName,
+            lat: round6(pointCoord.lat),
+            lon: round6(pointCoord.lon),
+          });
         }
       }
 
@@ -898,6 +909,7 @@ async function calculateOltToFdt(files, options = {}) {
 
   let allOlts = [];
   let allFdts = [];
+  const allPoles = [];
   const allCables = [];
   const fileSummaries = [];
 
@@ -905,6 +917,12 @@ async function calculateOltToFdt(files, options = {}) {
     const parsed = await parseNetworkFile(f.buffer, f.originalname);
     allOlts.push(...parsed.olts);
     allFdts.push(...parsed.fdts);
+    if (allPoles.length < 12000) {
+      for (const p of parsed.poles) {
+        if (allPoles.length >= 12000) break;
+        allPoles.push([p.lat, p.lon, p.name]);
+      }
+    }
     for (const c of parsed.cables) {
       allCables.push({
         ...c,
@@ -1003,6 +1021,7 @@ async function calculateOltToFdt(files, options = {}) {
           reason: errorHeadline,
         })),
         intersections: [],
+        poles: allPoles,
       },
       csvBuffer: buildCsvBuffer([]),
       kmzBuffer: null,
@@ -1480,6 +1499,7 @@ async function calculateOltToFdt(files, options = {}) {
         lon: round6(o.coord.lon),
       })),
       intersections: mapIntersections,
+      poles: allPoles,
     },
     csvBuffer,
     kmzBuffer,

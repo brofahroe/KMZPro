@@ -527,6 +527,19 @@ app.post('/api/oltfdt-export', upload.array('kmzFiles', 500), async (req, res) =
   }
 });
 
+app.post('/api/otdr-parse', upload.single('sorFile'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'File OTDR (.sor) wajib diunggah.' });
+    }
+    const { parseSorBuffer } = require('./sorParser');
+    const parsed = parseSorBuffer(req.file.buffer, req.file.originalname);
+    res.json(parsed);
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Gagal membaca file OTDR .SOR.' });
+  }
+});
+
 app.use((err, req, res, next) => {
   const message =
     err?.code === 'LIMIT_UNEXPECTED_FILE' || err?.code === 'LIMIT_FILE_COUNT'

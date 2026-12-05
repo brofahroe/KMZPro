@@ -1077,6 +1077,55 @@
       }
     }
 
+    /* --- OTDR .SOR Compare --- */
+    .otdr-controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+      align-items: end;
+    }
+
+    .otdr-trace-wrap {
+      position: relative;
+      width: 100%;
+      height: 185px;
+      margin: 14px 0;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #0b1120;
+    }
+
+    #otdrTraceCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    .pill-warn {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: rgba(245, 158, 11, 0.16);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+
+    .pill-info {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.38);
+    }
+
     .tabs {
       display: flex;
       gap: 8px;
@@ -2787,9 +2836,7 @@
                   <option value="ALL">Semua Jalur &amp; FDT</option>
                 </select>
                 <select id="oltFdtMapBasemap" aria-label="Pilih tampilan peta">
-                  <option value="dark">Peta Gelap</option>
-                  <option value="satellite">Satelit</option>
-                  <option value="street">Peta Jalan (OSM)</option>
+                  <option value="osm" selected>OpenStreetMap (OSM)</option>
                   <option value="canvas">Polos (Offline Canvas)</option>
                 </select>
                 <button id="btnOltFdtMapFit" type="button" class="btn-secondary">Reset Zoom</button>
@@ -2801,6 +2848,7 @@
               <label><input type="checkbox" id="oltFdtShowAllCables" checked /> Semua Kabel KMZ</label>
               <label><input type="checkbox" id="oltFdtShowRoutes" checked /> Rute OLT → FDT</label>
               <label><input type="checkbox" id="oltFdtShowJunctions" checked /> Titik Persilangan</label>
+              <label><input type="checkbox" id="oltFdtShowOtdr" checked /> Event OTDR (.SOR)</label>
             </div>
 
             <div id="oltFdtMapViewport" class="kmz-map-viewport">
@@ -2816,9 +2864,94 @@
               <span class="legend-item"><span class="legend-dot" style="background:#f59e0b; width:13px; height:13px;"></span> OLT</span>
               <span class="legend-item"><span class="legend-dot" style="background:#22c55e;"></span> FDT Terhubung</span>
               <span class="legend-item"><span class="legend-dot" style="background:#ef4444;"></span> FDT Terputus</span>
-              <span class="legend-item"><span class="legend-line" style="background:#64748b;"></span> Kabel KMZ</span>
-              <span class="legend-item"><span class="legend-line" style="background:#38bdf8; height:4px;"></span> Rute OLT → FDT</span>
+              <span class="legend-item"><span class="legend-line" style="background:#334155; border:1px solid #64748b;"></span> Kabel KMZ</span>
+              <span class="legend-item"><span class="legend-line" style="background:#0284c7; height:4px;"></span> Rute OLT → FDT</span>
               <span class="legend-item"><span class="legend-dot" style="background:#facc15; width:9px; height:9px;"></span> Persilangan Kabel</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#d946ef; width:11px; height:11px;"></span> Event OTDR</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#dc2626; border-color:#ffffff; width:12px; height:12px;"></span> Ujung / Putus OTDR</span>
+            </div>
+          </div>
+
+          <div id="oltFdtOtdrCard" class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+              <div>
+                <h3 style="font-size:1.05rem; margin:0;">📡 Compare OTDR (.SOR) vs Jalur KMZ</h3>
+                <p style="font-size:0.84rem; color:var(--muted);">Unggah file hasil ukur OTDR (<strong>.sor</strong>) untuk memetakan setiap jarak event (splice, konektor, putus/EOF) langsung ke koordinat jalur KMZ di peta.</p>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button id="btnExportOtdrCsv" type="button" class="btn-success" disabled>Download Compare (.csv)</button>
+                <button id="btnClearOtdr" type="button" class="btn-secondary hidden">Reset OTDR</button>
+              </div>
+            </div>
+
+            <div class="upload-grid">
+              <div id="otdrSorDropzone" class="dropzone" style="padding:20px 16px;">
+                <div>📈 Tarik &amp; lepaskan file OTDR <strong>.sor</strong> di sini</div>
+                <div style="font-size:0.8rem; color:var(--muted);">Mendukung format Telcordia SR-4731 / Bellcore GR-196 (v1 &amp; v2)</div>
+                <div id="otdrSorFileName" class="file-name"></div>
+                <input type="file" id="otdrSorInput" accept=".sor" class="hidden" />
+              </div>
+
+              <div class="options-box">
+                <div class="form-group">
+                  <label for="otdrRefPath">Jalur Referensi KMZ (untuk lokasi event)</label>
+                  <select id="otdrRefPath">
+                    <option value="">-- Pilih Rute / Kabel KMZ --</option>
+                  </select>
+                </div>
+                <div class="grid-2">
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label for="otdrDirection">Arah Tembak OTDR</label>
+                    <select id="otdrDirection">
+                      <option value="forward">Maju (Awal → Akhir / OLT → FDT)</option>
+                      <option value="reverse">Balik (Akhir → Awal / FDT → OLT)</option>
+                    </select>
+                  </div>
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label for="otdrLaunchOffset">Launch Cable / Offset (m)</label>
+                    <input type="number" id="otdrLaunchOffset" value="0" min="0" max="10000" step="1" />
+                  </div>
+                </div>
+                <div class="otdr-controls-grid" style="margin-top:10px;">
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label for="otdrScaleMode">Mode Pemetaan Jarak</label>
+                    <select id="otdrScaleMode">
+                      <option value="1to1">1:1 Aktual (meter OTDR = meter KMZ)</option>
+                      <option value="autoscale">Auto-Scale (Ujung Fiber = Ujung Jalur KMZ)</option>
+                      <option value="factor">Kompensasi Slack / Sagging (%)</option>
+                    </select>
+                  </div>
+                  <div id="otdrSlackPctWrap" class="form-group hidden" style="margin-bottom:0;">
+                    <label for="otdrSlackPct">Slack / Kelebihan Fiber (%)</label>
+                    <input type="number" id="otdrSlackPct" value="3" min="-50" max="100" step="0.5" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div id="otdrResultArea" class="hidden" style="margin-top:16px;">
+              <div id="otdrKpiGrid" class="kpi-grid"></div>
+              <div id="otdrScaleNote" class="formula-note" style="margin-top:0; margin-bottom:12px;"></div>
+              <div id="otdrTraceWrap" class="otdr-trace-wrap hidden">
+                <canvas id="otdrTraceCanvas"></canvas>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>NO</th>
+                      <th>EVENT</th>
+                      <th>TIPE EVENT</th>
+                      <th class="num">JARAK OTDR (m)</th>
+                      <th class="num">POSISI KMZ (m)</th>
+                      <th class="num">LOSS / REFL</th>
+                      <th>TIANG / TITIK TERDEKAT &amp; KOORDINAT</th>
+                      <th class="num">AKSI</th>
+                    </tr>
+                  </thead>
+                  <tbody id="otdrEventTableBody"></tbody>
+                </table>
+              </div>
             </div>
           </div>
 
@@ -2900,14 +3033,21 @@
               <span class="guide-step-num">4</span>
               <div>
                 <h4>Cek Peta Jalur KMZ &amp; Diagnostik</h4>
-                <p>Lihat langsung semua jalur kabel KMZ, titik OLT/FDT, persilangan, dan rute terpendek di <strong>Display Jalur KMZ</strong> (mendukung mode Satelit, Gelap, Jalan, dan Polos Offline). Klik FDT di peta atau tombol <strong>Peta</strong> di tabel untuk zoom ke rutenya. Bila jalur putus, panel error merah menampilkan jarak celah terdekatnya.</p>
+                <p>Lihat langsung semua jalur kabel KMZ, titik OLT/FDT, persilangan, dan rute terpendek di <strong>Display Jalur KMZ</strong> menggunakan peta gratis <strong>OpenStreetMap (OSM)</strong> atau mode <strong>Polos (Offline Canvas)</strong>. Klik FDT di peta atau tombol <strong>Peta</strong> di tabel untuk zoom ke rutenya. Bila jalur putus, panel error merah menampilkan jarak celah terdekatnya.</p>
               </div>
             </div>
             <div class="guide-step">
               <span class="guide-step-num">5</span>
               <div>
+                <h4>Compare OTDR (.SOR) vs KMZ</h4>
+                <p>Unggah file <span class="guide-code">.sor</span> pada panel <strong>Compare OTDR (.SOR) vs Jalur KMZ</strong>, pilih jalur referensi, arah tembak (OLT → FDT atau sebaliknya), serta offset launch cable. Semua titik event OTDR langsung tampil di peta OSM lengkap dengan koordinat, tiang terdekat, grafik trace, dan link Google Maps.</p>
+              </div>
+            </div>
+            <div class="guide-step">
+              <span class="guide-step-num">6</span>
+              <div>
                 <h4>Download CSV atau Jalur (.kmz)</h4>
-                <p>Unduh rekap tabel ke <span class="guide-code">Jarak_OLT_FDT.csv</span> atau unduh <span class="guide-code">Jalur_OLT_FDT.kmz</span> untuk mengecek visualisasi jalur OLT → FDT &amp; titik persilangan langsung di Google Earth.</p>
+                <p>Unduh rekap jarak OLT → FDT ke <span class="guide-code">Jarak_OLT_FDT.csv</span>, hasil compare OTDR ke <span class="guide-code">Compare_OTDR_KMZ.csv</span>, atau file peta ke <span class="guide-code">Jalur_OLT_FDT.kmz</span>.</p>
               </div>
             </div>
           </div>
@@ -3035,6 +3175,10 @@
     let oltFdtLastBounds = null;
     let canvasViewState = { minLon: 0, maxLon: 1, minLat: 0, maxLat: 1, scale: 1, offsetX: 0, offsetY: 0, initialized: false };
     let canvasDrag = null;
+    let currentOtdrData = null;
+    let otdrMappedEvents = [];
+    let otdrFocusedEventIdx = -1;
+    let otdrLeafletMarkers = {};
 
     function showAlert(msg, type = 'error') {
       alertBox.textContent = msg;
@@ -4567,6 +4711,7 @@
     const oltFdtShowAllCables = document.getElementById('oltFdtShowAllCables');
     const oltFdtShowRoutes = document.getElementById('oltFdtShowRoutes');
     const oltFdtShowJunctions = document.getElementById('oltFdtShowJunctions');
+    const oltFdtShowOtdr = document.getElementById('oltFdtShowOtdr');
     const oltFdtLeafletEl = document.getElementById('oltFdtLeafletMap');
     const oltFdtCanvasEl = document.getElementById('oltFdtCanvasMap');
     const oltFdtMapFocusPill = document.getElementById('oltFdtMapFocusPill');
@@ -4648,24 +4793,13 @@
         oltFdtLeafletMap.removeLayer(oltFdtTileLayer);
         oltFdtTileLayer = null;
       }
-      const mode = oltFdtMapBasemap.value;
-      if (mode === 'satellite') {
-        oltFdtTileLayer = L.tileLayer(
-          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-          { maxZoom: 19, attribution: 'Esri Satellite' }
-        );
-      } else if (mode === 'street') {
+      if (oltFdtMapBasemap.value !== 'canvas') {
         oltFdtTileLayer = L.tileLayer(
           'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-          { maxZoom: 19, attribution: '© OpenStreetMap' }
+          { maxZoom: 19, attribution: '© OpenStreetMap contributors' }
         );
-      } else if (mode === 'dark') {
-        oltFdtTileLayer = L.tileLayer(
-          'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-          { maxZoom: 19, attribution: '© CartoDB' }
-        );
+        oltFdtTileLayer.addTo(oltFdtLeafletMap);
       }
-      if (oltFdtTileLayer) oltFdtTileLayer.addTo(oltFdtLeafletMap);
     }
 
     function updateFocusBanner() {
@@ -4722,9 +4856,9 @@
           if (!cab.coords || cab.coords.length < 2) continue;
           const line = L.polyline(cab.coords, {
             renderer: oltFdtCanvasRenderer,
-            color: isFocused ? '#475569' : '#64748b',
-            weight: isFocused ? 2 : 2.5,
-            opacity: isFocused ? 0.45 : 0.78,
+            color: isFocused ? '#64748b' : '#334155',
+            weight: isFocused ? 2 : 2.8,
+            opacity: isFocused ? 0.45 : 0.82,
           });
           line.bindPopup(
             `<strong>${escHtml(cab.name)}</strong><br/>File: ${escHtml(cab.sourceFile)}<br/>Panjang 2D: ${cab.length2D} m`
@@ -4734,17 +4868,17 @@
       }
 
       if (oltFdtShowRoutes.checked) {
-        const routePalette = ['#38bdf8', '#4ade80', '#facc15', '#fb923c', '#f472b6', '#a78bfa'];
+        const routePalette = ['#0284c7', '#16a34a', '#d97706', '#9333ea', '#db2777', '#0d9488'];
         fdts.forEach((f, idx) => {
           if (!f.connected || !f.routeCoords || f.routeCoords.length < 2) return;
           const isThis = isFocused && f.origIdx === focusedNum;
           if (isFocused && !isThis) return;
-          const color = isThis ? '#38bdf8' : routePalette[idx % routePalette.length];
+          const color = isThis ? '#0284c7' : routePalette[idx % routePalette.length];
           const routeLine = L.polyline(f.routeCoords, {
             renderer: oltFdtCanvasRenderer,
             color,
-            weight: isThis ? 5.5 : 3.2,
-            opacity: isThis ? 0.98 : 0.85,
+            weight: isThis ? 6 : 3.6,
+            opacity: isThis ? 0.98 : 0.88,
           });
           routeLine.bindPopup(
             `<strong>${escHtml(f.oltName)} → ${escHtml(f.fdtName)}</strong><br/>Jarak: <strong>${f.distanceMeters} m</strong> (${f.distanceKm} km)<br/>Persilangan: ${f.junctionCount}×`
@@ -4807,6 +4941,45 @@
         });
         fdtMarker.addTo(oltFdtMarkersGroup);
         oltFdtFdtMarkersByIdx[f.origIdx] = fdtMarker;
+      }
+
+      otdrLeafletMarkers = {};
+      if (oltFdtShowOtdr && oltFdtShowOtdr.checked && otdrMappedEvents.length > 0) {
+        otdrMappedEvents.forEach((ev, idx) => {
+          if (!Number.isFinite(ev.lat) || !Number.isFinite(ev.lon)) return;
+          const isFocusedEv = otdrFocusedEventIdx === idx;
+          const fill =
+            ev.kind === 'end'
+              ? '#dc2626'
+              : ev.kind === 'reflective'
+                ? '#06b6d4'
+                : '#d946ef';
+          const m = L.circleMarker([ev.lat, ev.lon], {
+            renderer: oltFdtCanvasRenderer,
+            radius: isFocusedEv ? 10 : ev.kind === 'end' ? 8 : 6.5,
+            color: isFocusedEv ? '#facc15' : '#ffffff',
+            weight: isFocusedEv ? 3 : 2,
+            fillColor: fill,
+            fillOpacity: 0.96,
+          });
+          const gmapsUrl = `https://www.google.com/maps?q=${ev.lat},${ev.lon}`;
+          m.bindPopup(
+            `<strong>OTDR Event #${ev.eventNumber}</strong> (${escHtml(ev.typeLabel)})<br/>` +
+              `Jarak OTDR: <strong>${ev.distanceMeters} m</strong> (Posisi KMZ: <strong>${ev.kmzPosMeters} m</strong>)<br/>` +
+              `Loss: ${ev.lossDb ?? '-'} dB` +
+              (ev.reflectanceDb !== null ? ` | Refl: ${ev.reflectanceDb} dB` : '') +
+              `<br/>Koordinat: ${ev.lat.toFixed(6)}, ${ev.lon.toFixed(6)}` +
+              (ev.nearestLabel ? `<br/>Dekat: <strong>${escHtml(ev.nearestLabel)}</strong>` : '') +
+              (ev.outOfRangeNote ? `<br/><span style="color:#fcd34d;">⚠️ ${escHtml(ev.outOfRangeNote)}</span>` : '') +
+              `<br/><a href="${gmapsUrl}" target="_blank" rel="noopener" style="color:#38bdf8;">📍 Buka di Google Maps</a>`
+          );
+          m.on('click', () => {
+            otdrFocusedEventIdx = idx;
+            drawOtdrTraceChart();
+          });
+          m.addTo(oltFdtMarkersGroup);
+          otdrLeafletMarkers[idx] = m;
+        });
       }
     }
 
@@ -4956,6 +5129,29 @@
         ctx.font = '700 11px Segoe UI, sans-serif';
         ctx.fillText(o.name, x + 10, y + 4);
       }
+
+      if (oltFdtShowOtdr && oltFdtShowOtdr.checked && otdrMappedEvents.length > 0) {
+        otdrMappedEvents.forEach((ev, idx) => {
+          if (!Number.isFinite(ev.lat) || !Number.isFinite(ev.lon)) return;
+          const isFocusedEv = otdrFocusedEventIdx === idx;
+          const [x, y] = toXY(ev.lat, ev.lon);
+          ctx.fillStyle =
+            ev.kind === 'end'
+              ? '#dc2626'
+              : ev.kind === 'reflective'
+                ? '#06b6d4'
+                : '#d946ef';
+          ctx.strokeStyle = isFocusedEv ? '#facc15' : '#ffffff';
+          ctx.lineWidth = isFocusedEv ? 3 : 1.8;
+          ctx.beginPath();
+          ctx.arc(x, y, isFocusedEv ? 8 : 5.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#f5d0fe';
+          ctx.font = '700 10px Segoe UI, sans-serif';
+          ctx.fillText(`E${ev.eventNumber} (${ev.distanceMeters}m)`, x + 8, y - 4);
+        });
+      }
     }
 
     if (oltFdtCanvasEl) {
@@ -5032,8 +5228,8 @@
       btnOltFdtMapFullscreen.textContent = fs ? 'Perkecil' : 'Layar Penuh';
       refreshOltFdtMapSize();
     });
-    [oltFdtShowAllCables, oltFdtShowRoutes, oltFdtShowJunctions].forEach((cb) => {
-      cb.addEventListener('change', () => renderOltFdtMap(false));
+    [oltFdtShowAllCables, oltFdtShowRoutes, oltFdtShowJunctions, oltFdtShowOtdr].forEach((cb) => {
+      if (cb) cb.addEventListener('change', () => renderOltFdtMap(false));
     });
 
     function setOltFdtFiles(fileList) {
@@ -5193,8 +5389,14 @@
           .join('');
       oltFdtFocusRoute.value = 'ALL';
 
+      if (typeof populateOtdrRefPaths === 'function') {
+        populateOtdrRefPaths(data);
+      }
       renderOltFdtMap(true);
       renderOltFdtTable();
+      if (currentOtdrData && typeof recomputeOtdrComparison === 'function') {
+        recomputeOtdrComparison();
+      }
     }
 
     const oltFdtDetailModal = document.getElementById('oltFdtDetailModal');
@@ -5380,6 +5582,576 @@
 
     oltFdtSearch.addEventListener('input', renderOltFdtTable);
     oltFdtStatusFilter.addEventListener('change', renderOltFdtTable);
+
+    // --- OTDR (.SOR) Compare vs KMZ ---
+    const otdrSorDropzone = document.getElementById('otdrSorDropzone');
+    const otdrSorInput = document.getElementById('otdrSorInput');
+    const otdrSorFileName = document.getElementById('otdrSorFileName');
+    const otdrRefPath = document.getElementById('otdrRefPath');
+    const otdrDirection = document.getElementById('otdrDirection');
+    const otdrLaunchOffset = document.getElementById('otdrLaunchOffset');
+    const otdrScaleMode = document.getElementById('otdrScaleMode');
+    const otdrSlackPctWrap = document.getElementById('otdrSlackPctWrap');
+    const otdrSlackPct = document.getElementById('otdrSlackPct');
+    const btnExportOtdrCsv = document.getElementById('btnExportOtdrCsv');
+    const btnClearOtdr = document.getElementById('btnClearOtdr');
+    const otdrResultArea = document.getElementById('otdrResultArea');
+    const otdrKpiGrid = document.getElementById('otdrKpiGrid');
+    const otdrScaleNote = document.getElementById('otdrScaleNote');
+    const otdrTraceWrap = document.getElementById('otdrTraceWrap');
+    const otdrTraceCanvas = document.getElementById('otdrTraceCanvas');
+    const otdrEventTableBody = document.getElementById('otdrEventTableBody');
+
+    function haversineMetersClient(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = Math.PI / 180;
+      const dLat = (lat2 - lat1) * toRad;
+      const dLon = (lon2 - lon1) * toRad;
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1 * toRad) * Math.cos(lat2 * toRad) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function buildPolylineChainage(coords) {
+      const ch = [0];
+      for (let i = 1; i < coords.length; i++) {
+        ch.push(ch[i - 1] + haversineMetersClient(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]));
+      }
+      return ch;
+    }
+
+    function interpolateLatLonOnPolyline(coords, chainages, targetMeters) {
+      if (!coords || coords.length === 0) return null;
+      const total = chainages[chainages.length - 1] || 0;
+      if (targetMeters <= 0 || coords.length === 1) {
+        return { lat: coords[0][0], lon: coords[0][1] };
+      }
+      if (targetMeters >= total) {
+        const last = coords[coords.length - 1];
+        return { lat: last[0], lon: last[1] };
+      }
+      for (let i = 0; i < coords.length - 1; i++) {
+        const c0 = chainages[i];
+        const c1 = chainages[i + 1];
+        if (targetMeters >= c0 && targetMeters <= c1) {
+          const span = c1 - c0;
+          const t = span > 0 ? (targetMeters - c0) / span : 0;
+          return {
+            lat: coords[i][0] + t * (coords[i + 1][0] - coords[i][0]),
+            lon: coords[i][1] + t * (coords[i + 1][1] - coords[i][1]),
+          };
+        }
+      }
+      const last = coords[coords.length - 1];
+      return { lat: last[0], lon: last[1] };
+    }
+
+    function findNearestFeatureLabel(lat, lon) {
+      if (!currentOltFdtData) return '';
+      const md = currentOltFdtData.mapData || {};
+      let bestDist = 80; // within 80m
+      let bestLabel = '';
+
+      for (const o of md.olts || []) {
+        const d = haversineMetersClient(lat, lon, o.lat, o.lon);
+        if (d < bestDist) {
+          bestDist = d;
+          bestLabel = `OLT ${o.name} (${d.toFixed(1)} m)`;
+        }
+      }
+      for (const r of currentOltFdtData.results || []) {
+        const fLat = r.fdtLat ?? r.lat;
+        const fLon = r.fdtLon ?? r.lon;
+        if (!Number.isFinite(fLat) || !Number.isFinite(fLon)) continue;
+        const d = haversineMetersClient(lat, lon, fLat, fLon);
+        if (d < bestDist) {
+          bestDist = d;
+          bestLabel = `FDT ${r.fdtName} (${d.toFixed(1)} m)`;
+        }
+      }
+      for (const p of md.poles || []) {
+        const d = haversineMetersClient(lat, lon, p[0], p[1]);
+        if (d < bestDist) {
+          bestDist = d;
+          bestLabel = `Pole ${p[2]} (${d.toFixed(1)} m)`;
+        }
+      }
+      if (!bestLabel) {
+        for (const ix of md.intersections || []) {
+          if (!ix.crossFile) continue;
+          const d = haversineMetersClient(lat, lon, ix.lat, ix.lon);
+          if (d < bestDist) {
+            bestDist = d;
+            bestLabel = `Persilangan ${ix.cableAName} ↔ ${ix.cableBName} (${d.toFixed(1)} m)`;
+          }
+        }
+      }
+      return bestLabel;
+    }
+
+    function populateOtdrRefPaths(data) {
+      if (!otdrRefPath) return;
+      const prevVal = otdrRefPath.value;
+      const options = [];
+      const results = data?.results || [];
+      results.forEach((r, idx) => {
+        if (r.connected && r.routeCoords && r.routeCoords.length >= 2) {
+          options.push({
+            value: `route:${idx}`,
+            label: `Rute: ${r.oltName} → ${r.fdtName} (${r.distanceMeters} m)`,
+          });
+        }
+      });
+      const cables = data?.mapData?.cables || [];
+      cables.forEach((c, idx) => {
+        if (c.coords && c.coords.length >= 2) {
+          options.push({
+            value: `cable:${idx}`,
+            label: `Kabel: ${c.name} [${c.sourceFile}] (${c.length2D} m)`,
+          });
+        }
+      });
+
+      otdrRefPath.innerHTML =
+        options.length > 0
+          ? options.map((o) => `<option value="${o.value}">${escHtml(o.label)}</option>`).join('')
+          : '<option value="">-- Tidak ada jalur KMZ --</option>';
+
+      if (prevVal && options.some((o) => o.value === prevVal)) {
+        otdrRefPath.value = prevVal;
+      } else if (options.length > 0) {
+        otdrRefPath.value = options[0].value;
+      }
+    }
+
+    function getSelectedOtdrRefPolyline() {
+      if (!currentOltFdtData || !otdrRefPath.value) return null;
+      const [kind, idxStr] = otdrRefPath.value.split(':');
+      const idx = Number(idxStr);
+      if (kind === 'route') {
+        const r = (currentOltFdtData.results || [])[idx];
+        if (!r || !r.routeCoords || r.routeCoords.length < 2) return null;
+        return {
+          kind: 'route',
+          idx,
+          label: `${r.oltName} → ${r.fdtName}`,
+          coords: r.routeCoords,
+          reportedMeters: r.distanceMeters,
+        };
+      }
+      if (kind === 'cable') {
+        const c = (currentOltFdtData.mapData?.cables || [])[idx];
+        if (!c || !c.coords || c.coords.length < 2) return null;
+        return {
+          kind: 'cable',
+          idx,
+          label: c.name,
+          coords: c.coords,
+          reportedMeters: c.length2D,
+        };
+      }
+      return null;
+    }
+
+    function drawOtdrTraceChart() {
+      if (!currentOtdrData || !otdrTraceCanvas || !otdrTraceWrap) return;
+      const pts = currentOtdrData.tracePoints || [];
+      if (pts.length < 2) {
+        otdrTraceWrap.classList.add('hidden');
+        return;
+      }
+      otdrTraceWrap.classList.remove('hidden');
+      const rect = otdrTraceWrap.getBoundingClientRect();
+      const w = Math.max(320, Math.round(rect.width || 680));
+      const h = Math.max(150, Math.round(rect.height || 185));
+      const dpr = window.devicePixelRatio || 1;
+      if (otdrTraceCanvas.width !== Math.round(w * dpr) || otdrTraceCanvas.height !== Math.round(h * dpr)) {
+        otdrTraceCanvas.width = Math.round(w * dpr);
+        otdrTraceCanvas.height = Math.round(h * dpr);
+      }
+
+      const ctx = otdrTraceCanvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = '#0b1120';
+      ctx.fillRect(0, 0, w, h);
+
+      let maxD = 1;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (const [d, y] of pts) {
+        if (d > maxD) maxD = d;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+      if (maxY <= minY) maxY = minY + 1;
+
+      const padL = 42, padR = 16, padT = 16, padB = 26;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const xOf = (d) => padL + (d / maxD) * plotW;
+      const yOf = (y) => padT + (1 - (y - minY) / (maxY - minY)) * plotH;
+
+      // Grid
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '11px Segoe UI, sans-serif';
+      for (let g = 0; g <= 4; g++) {
+        const y = padT + (plotH * g) / 4;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(w - padR, y);
+        ctx.stroke();
+        const dbVal = maxY - ((maxY - minY) * g) / 4;
+        ctx.fillText(`${dbVal.toFixed(0)}dB`, 4, y + 4);
+      }
+      for (let g = 0; g <= 4; g++) {
+        const dVal = (maxD * g) / 4;
+        const x = xOf(dVal);
+        ctx.fillText(`${Math.round(dVal)}m`, Math.min(w - 42, Math.max(padL, x - 14)), h - 6);
+      }
+
+      // Trace line
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      pts.forEach(([d, y], i) => {
+        const px = xOf(d);
+        const py = yOf(y);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+
+      // Event vertical markers
+      otdrMappedEvents.forEach((ev, idx) => {
+        const px = xOf(ev.distanceMeters);
+        const isFoc = otdrFocusedEventIdx === idx;
+        ctx.strokeStyle = ev.kind === 'end' ? '#ef4444' : isFoc ? '#facc15' : 'rgba(217, 70, 239, 0.7)';
+        ctx.lineWidth = isFoc ? 2 : 1;
+        ctx.beginPath();
+        ctx.moveTo(px, padT);
+        ctx.lineTo(px, h - padB);
+        ctx.stroke();
+
+        ctx.fillStyle = ev.kind === 'end' ? '#ef4444' : ev.kind === 'reflective' ? '#06b6d4' : '#d946ef';
+        ctx.beginPath();
+        ctx.arc(px, padT + 6, isFoc ? 5 : 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        if (isFoc || otdrMappedEvents.length <= 12) {
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '700 10px Segoe UI, sans-serif';
+          ctx.fillText(`#${ev.eventNumber}`, Math.min(w - 22, px + 3), padT + 14);
+        }
+      });
+    }
+
+    function recomputeOtdrComparison() {
+      if (!currentOtdrData) return;
+      otdrResultArea.classList.remove('hidden');
+      btnExportOtdrCsv.disabled = false;
+      btnClearOtdr.classList.remove('hidden');
+
+      const info = currentOtdrData.info || {};
+      const events = currentOtdrData.events || [];
+      const ref = getSelectedOtdrRefPolyline();
+      const launchOffset = Math.max(0, parseFloat(otdrLaunchOffset.value) || 0);
+      const direction = otdrDirection.value === 'reverse' ? 'reverse' : 'forward';
+      const scaleMode = otdrScaleMode.value;
+      const slackPct = parseFloat(otdrSlackPct.value) || 0;
+
+      otdrSlackPctWrap.classList.toggle('hidden', scaleMode !== 'factor');
+
+      const rawCoords = ref ? ref.coords : [];
+      const directedCoords = direction === 'reverse' ? [...rawCoords].reverse() : rawCoords;
+      const chainages = directedCoords.length >= 2 ? buildPolylineChainage(directedCoords) : [0];
+      const kmzPolyMeters = chainages[chainages.length - 1] || 0;
+      const kmzRefMeters = ref?.reportedMeters || kmzPolyMeters;
+
+      const eofRaw = info.fiberLengthMeters || (events.length > 0 ? events[events.length - 1].distanceMeters : 0);
+      const eofNet = Math.max(0, eofRaw - launchOffset);
+
+      let scaleFactor = 1.0;
+      let noteHtml = '';
+      if (!ref || kmzPolyMeters <= 0) {
+        noteHtml = '⚠️ Pilih jalur referensi KMZ yang valid agar titik koordinat event dapat dipetakan ke peta.';
+      } else if (scaleMode === 'autoscale' && eofNet > 0) {
+        scaleFactor = kmzPolyMeters / eofNet;
+        const diffPct = ((eofNet - kmzRefMeters) / Math.max(1, kmzRefMeters)) * 100;
+        noteHtml = `Auto-Scale aktif: Panjang OTDR bersih <strong>${eofNet.toFixed(1)} m</strong> dipetakan ke panjang jalur KMZ <strong>${kmzRefMeters.toFixed(1)} m</strong> (selisih fiber vs peta: <strong>${diffPct >= 0 ? '+' : ''}${diffPct.toFixed(2)}%</strong>).`;
+      } else if (scaleMode === 'factor') {
+        const div = Math.max(0.1, 1 + slackPct / 100);
+        scaleFactor = 1 / div;
+        noteHtml = `Kompensasi Slack <strong>${slackPct}%</strong>: Posisi Peta KMZ = (Jarak OTDR − ${launchOffset} m) ÷ ${div.toFixed(3)}.`;
+      } else {
+        const diffMeters = eofNet - kmzRefMeters;
+        noteHtml = `Mode 1:1 Aktual (Launch Offset <strong>${launchOffset} m</strong>) — Panjang fiber OTDR <strong>${eofNet.toFixed(1)} m</strong> vs Jalur KMZ <strong>${kmzRefMeters.toFixed(1)} m</strong> (selisih <strong>${diffMeters >= 0 ? '+' : ''}${diffMeters.toFixed(1)} m</strong>).`;
+      }
+      otdrScaleNote.innerHTML = noteHtml;
+
+      otdrMappedEvents = events.map((ev, idx) => {
+        const netOtdr = ev.distanceMeters - launchOffset;
+        let kmzPosMeters = netOtdr * scaleFactor;
+        let outOfRangeNote = '';
+
+        if (netOtdr < 0) {
+          outOfRangeNote = `Masih di Launch Cable (${netOtdr.toFixed(1)} m)`;
+          kmzPosMeters = 0;
+        } else if (kmzPolyMeters > 0 && kmzPosMeters > kmzPolyMeters) {
+          outOfRangeNote = `Melebihi ujung KMZ (+${(kmzPosMeters - kmzPolyMeters).toFixed(1)} m)`;
+        }
+
+        let pos = null;
+        if (directedCoords.length >= 2) {
+          const clamped = Math.max(0, Math.min(kmzPolyMeters, kmzPosMeters));
+          pos = interpolateLatLonOnPolyline(directedCoords, chainages, clamped);
+        }
+        const nearestLabel = pos ? findNearestFeatureLabel(pos.lat, pos.lon) : '';
+
+        return {
+          ...ev,
+          idx,
+          netOtdrMeters: Math.round(netOtdr * 10) / 10,
+          kmzPosMeters: Math.round(kmzPosMeters * 10) / 10,
+          lat: pos ? pos.lat : null,
+          lon: pos ? pos.lon : null,
+          nearestLabel,
+          outOfRangeNote,
+        };
+      });
+
+      const kpis = [
+        {
+          label: 'Panjang Fiber (EOF)',
+          value: `${eofRaw} m`,
+          sub: `${(eofRaw / 1000).toFixed(3)} km | ${info.wavelengthNm || '-'} nm`,
+        },
+        {
+          label: 'Total Event OTDR',
+          value: events.length,
+          sub: `n = ${info.groupIndex || 1.468} | PW ${info.pulseWidthNs || '-'} ns`,
+        },
+        {
+          label: 'End-to-End Loss',
+          value: info.endToEndLossDb !== null ? `${info.endToEndLossDb} dB` : '-',
+          sub: info.opticalReturnLossDb !== null ? `ORL: ${info.opticalReturnLossDb} dB` : (info.supplier || '-'),
+        },
+        {
+          label: 'Selisih EOF vs KMZ',
+          value: ref ? `${(eofNet - kmzRefMeters) >= 0 ? '+' : ''}${(eofNet - kmzRefMeters).toFixed(1)} m` : '-',
+          sub: ref ? `KMZ: ${kmzRefMeters} m` : 'Pilih jalur KMZ',
+        },
+      ];
+      otdrKpiGrid.innerHTML = kpis
+        .map(
+          (k) => `<div class="kpi"><div class="label">${escHtml(k.label)}</div><div class="value">${escHtml(k.value)}</div><div class="sub">${escHtml(k.sub)}</div></div>`
+        )
+        .join('');
+
+      otdrEventTableBody.innerHTML =
+        otdrMappedEvents.length === 0
+          ? '<tr><td colspan="8" style="text-align:center; color:var(--muted);">Tidak ada event pada file .SOR ini.</td></tr>'
+          : otdrMappedEvents
+              .map((ev, idx) => {
+                const badgeCls =
+                  ev.kind === 'end' ? 'pill-err' : ev.kind === 'reflective' ? 'pill-info' : 'pill-warn';
+                const coordHtml =
+                  Number.isFinite(ev.lat) && Number.isFinite(ev.lon)
+                    ? `<div>${ev.lat.toFixed(6)}, ${ev.lon.toFixed(6)}</div>`
+                    : '<span style="color:var(--muted);">-</span>';
+                const nearHtml = ev.nearestLabel
+                  ? `<div style="font-size:0.76rem; color:var(--success);">${escHtml(ev.nearestLabel)}</div>`
+                  : '';
+                const warnHtml = ev.outOfRangeNote
+                  ? `<div style="font-size:0.75rem; color:#fcd34d;">⚠️ ${escHtml(ev.outOfRangeNote)}</div>`
+                  : '';
+                const gmapsBtn =
+                  Number.isFinite(ev.lat) && Number.isFinite(ev.lon)
+                    ? `<a href="https://www.google.com/maps?q=${ev.lat},${ev.lon}" target="_blank" rel="noopener" class="link-detail" style="margin-left:8px; color:var(--success);">📍 GMaps</a>`
+                    : '';
+                const mapBtn =
+                  Number.isFinite(ev.lat) && Number.isFinite(ev.lon)
+                    ? `<button type="button" class="link-detail" data-otdr-map="${idx}">🗺️ Peta</button>`
+                    : '-';
+                return `
+                  <tr>
+                    <td>${idx + 1}</td>
+                    <td><strong>Event #${ev.eventNumber}</strong>${ev.comment ? `<div style="font-size:0.74rem; color:var(--muted);">${escHtml(ev.comment)}</div>` : ''}</td>
+                    <td><span class="${badgeCls}">${escHtml(ev.typeLabel)}</span></td>
+                    <td class="num"><strong>${ev.distanceMeters} m</strong>${launchOffset > 0 ? `<div style="font-size:0.72rem; color:var(--muted);">bersih: ${ev.netOtdrMeters} m</div>` : ''}</td>
+                    <td class="num" style="color:var(--primary); font-weight:700;">${ref ? `${ev.kmzPosMeters} m` : '-'}</td>
+                    <td class="num">${ev.lossDb !== null ? `${ev.lossDb} dB` : '-'}${ev.reflectanceDb !== null ? `<div style="font-size:0.72rem; color:var(--muted);">${ev.reflectanceDb} dB</div>` : ''}</td>
+                    <td class="remark">${coordHtml}${nearHtml}${warnHtml}</td>
+                    <td class="num">${mapBtn}${gmapsBtn}</td>
+                  </tr>`;
+              })
+              .join('');
+
+      if (ref && ref.kind === 'route') {
+        oltFdtFocusedIdx = String(ref.idx);
+        if (oltFdtFocusRoute) oltFdtFocusRoute.value = oltFdtFocusedIdx;
+      }
+      drawOtdrTraceChart();
+      renderOltFdtMap(false);
+    }
+
+    function focusOtdrEventOnMap(idx) {
+      const ev = otdrMappedEvents[idx];
+      if (!ev || !Number.isFinite(ev.lat) || !Number.isFinite(ev.lon)) return;
+      otdrFocusedEventIdx = idx;
+      drawOtdrTraceChart();
+      renderOltFdtMap(false);
+      if (oltFdtMapCard) {
+        oltFdtMapCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      if (!isCanvasMapMode() && oltFdtLeafletMap) {
+        oltFdtLeafletMap.setView([ev.lat, ev.lon], Math.max(16, oltFdtLeafletMap.getZoom() || 16));
+        const marker = otdrLeafletMarkers[idx];
+        if (marker) marker.openPopup();
+      }
+    }
+
+    async function handleSorFileUpload(file) {
+      if (!file) return;
+      hideAlert();
+      otdrSorFileName.textContent = `Memuat: ${file.name}...`;
+      try {
+        const fd = new FormData();
+        fd.append('sorFile', file);
+        const res = await fetch('/api/otdr-parse', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Gagal membaca file .SOR');
+        currentOtdrData = data;
+        otdrFocusedEventIdx = -1;
+        otdrSorFileName.textContent = `Terpilih: ${file.name} (${data.info?.eventCount || 0} event, EOF ${data.info?.fiberLengthMeters || 0} m)`;
+        recomputeOtdrComparison();
+      } catch (err) {
+        otdrSorFileName.textContent = '';
+        showAlert(err.message, 'error');
+      }
+    }
+
+    if (otdrSorDropzone) {
+      otdrSorDropzone.addEventListener('click', () => otdrSorInput.click());
+      otdrSorInput.addEventListener('change', (e) => {
+        if (e.target.files[0]) handleSorFileUpload(e.target.files[0]);
+      });
+      otdrSorDropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        otdrSorDropzone.classList.add('dragover');
+      });
+      otdrSorDropzone.addEventListener('dragleave', () => otdrSorDropzone.classList.remove('dragover'));
+      otdrSorDropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        otdrSorDropzone.classList.remove('dragover');
+        if (e.dataTransfer.files[0]) handleSorFileUpload(e.dataTransfer.files[0]);
+      });
+    }
+
+    [otdrRefPath, otdrDirection, otdrScaleMode].forEach((el) => {
+      if (el) el.addEventListener('change', recomputeOtdrComparison);
+    });
+    [otdrLaunchOffset, otdrSlackPct].forEach((el) => {
+      if (el) el.addEventListener('input', recomputeOtdrComparison);
+    });
+
+    if (otdrEventTableBody) {
+      otdrEventTableBody.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-otdr-map]');
+        if (!btn) return;
+        focusOtdrEventOnMap(Number(btn.dataset.otdrMap));
+      });
+    }
+
+    if (otdrTraceCanvas) {
+      otdrTraceCanvas.addEventListener('click', (e) => {
+        if (!currentOtdrData || otdrMappedEvents.length === 0) return;
+        const rect = otdrTraceCanvas.getBoundingClientRect();
+        const clickX = e.clientX - rect.left;
+        const pts = currentOtdrData.tracePoints || [];
+        let maxD = 1;
+        for (const [d] of pts) if (d > maxD) maxD = d;
+        const padL = 42, padR = 16;
+        const plotW = Math.max(1, rect.width - padL - padR);
+        const targetDist = ((clickX - padL) / plotW) * maxD;
+        let bestIdx = -1;
+        let bestDiff = Infinity;
+        otdrMappedEvents.forEach((ev, idx) => {
+          const diff = Math.abs(ev.distanceMeters - targetDist);
+          if (diff < bestDiff) {
+            bestDiff = diff;
+            bestIdx = idx;
+          }
+        });
+        if (bestIdx !== -1) focusOtdrEventOnMap(bestIdx);
+      });
+    }
+
+    if (btnClearOtdr) {
+      btnClearOtdr.addEventListener('click', () => {
+        currentOtdrData = null;
+        otdrMappedEvents = [];
+        otdrFocusedEventIdx = -1;
+        otdrSorInput.value = '';
+        otdrSorFileName.textContent = '';
+        otdrResultArea.classList.add('hidden');
+        btnExportOtdrCsv.disabled = true;
+        btnClearOtdr.classList.add('hidden');
+        renderOltFdtMap(false);
+      });
+    }
+
+    if (btnExportOtdrCsv) {
+      btnExportOtdrCsv.addEventListener('click', () => {
+        if (otdrMappedEvents.length === 0) return;
+        const ref = getSelectedOtdrRefPolyline();
+        const header = [
+          'NO',
+          'EVENT',
+          'TIPE EVENT',
+          'JARAK OTDR (m)',
+          'JARAK BERSIH (m)',
+          'POSISI DI KMZ (m)',
+          'LOSS (dB)',
+          'REFLECTANCE (dB)',
+          'LAT',
+          'LON',
+          'TITIK TERDEKAT',
+          'CATATAN',
+          'JALUR REFERENSI',
+        ];
+        const lines = [header.join(',')];
+        otdrMappedEvents.forEach((ev, i) => {
+          lines.push(
+            [
+              i + 1,
+              `Event #${ev.eventNumber}`,
+              `"${(ev.typeLabel || '').replace(/"/g, '""')}"`,
+              ev.distanceMeters,
+              ev.netOtdrMeters,
+              ev.kmzPosMeters,
+              ev.lossDb ?? '',
+              ev.reflectanceDb ?? '',
+              ev.lat ?? '',
+              ev.lon ?? '',
+              `"${(ev.nearestLabel || '').replace(/"/g, '""')}"`,
+              `"${(ev.outOfRangeNote || '').replace(/"/g, '""')}"`,
+              `"${(ref?.label || '-').replace(/"/g, '""')}"`,
+            ].join(',')
+          );
+        });
+        const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'Compare_OTDR_KMZ.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      });
+    }
   </script>
 </body>
 
