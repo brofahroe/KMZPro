@@ -672,6 +672,72 @@ function escapeXml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function round6(n) {
+  return Math.round(n * 1e6) / 1e6;
+}
+
+/**
+ * Lightly simplify polyline coordinates for compact map rendering without altering calculation precision.
+ */
+function simplifyCoordsForMap(pts, maxPts = 140) {
+  if (!pts || pts.length === 0) return [];
+  if (pts.length <= maxPts) {
+    return pts.map((p) => [round6(p.lat), round6(p.lon)]);
+  }
+  const out = [[round6(pts[0].lat), round6(pts[0].lon)]];
+  const step = (pts.length - 1) / (maxPts - 1);
+  for (let k = 1; k < maxPts - 1; k++) {
+    const p = pts[Math.round(k * step)];
+    out.push([round6(p.lat), round6(p.lon)]);
+  }
+  const last = pts[pts.length - 1];
+  out.push([round6(last.lat), round6(last.lon)]);
+  return out;
+}
+
+/**
+ * Cluster nearby intersections (within ~30m) and cap count for smooth map display.
+ */
+function buildMapIntersections(intersections, maxCount = 400) {
+  const out = [];
+  // Prioritize cross-file junctions first
+  const ordered = [...intersections].sort((a, b) => {
+    if (a.crossFile !== b.crossFile) return a.crossFile ? -1 : 1;
+    return a.gapMeters - b.gapMeters;
+  });
+  for (const ix of ordered) {
+    if (out.length >= maxCount) break;
+    const tooClose = out.some(
+      (k) =>
+        Math.abs(k.lat - ix.coord.lat) < 0.00025 &&
+        Math.abs(k.lon - ix.coord.lon) < 0.00025
+    );
+    if (tooClose) continue;
+    out.push({
+      lat: round6(ix.coord.lat),
+      lon: round6(ix.coord.lon),
+      cableAName: ix.cableAName,
+      cableBName: ix.cableBName,
+      fileA: ix.fileA,
+      fileB: ix.fileB,
+      gapMeters: ix.gapMeters,
+      crossFile: ix.crossFile,
+    });
+  }
+  return out;
+}
+
+function buildMapCables(allCables) {
+  const maxPtsPerCable = allCables.length > 250 ? 80 : 160;
+  return allCables.map((c) => ({
+    idx: c.idx,
+    name: c.name,
+    sourceFile: c.sourceFile,
+    length2D: c.length2D,
+    coords: simplifyCoordsForMap(c.pts, maxPtsPerCable),
+  }));
+}
+
 const ROUTE_COLORS = [
   'fff8bd38', // cyan
   'ff80de4a', // green
@@ -920,6 +986,24 @@ async function calculateOltToFdt(files, options = {}) {
       olts: allOlts.map((o) => ({ name: o.name, sourceFile: o.sourceFile })),
       intersections: [],
       results: [],
+      mapData: {
+        cables: buildMapCables(allCables),
+        olts: allOlts.map((o) => ({
+          name: o.name,
+          sourceFile: o.sourceFile,
+          lat: round6(o.coord.lat),
+          lon: round6(o.coord.lon),
+        })),
+        fdts: allFdts.map((f) => ({
+          fdtName: f.name,
+          fdtFile: f.sourceFile,
+          connected: false,
+          lat: round6(f.coord.lat),
+          lon: round6(f.coord.lon),
+          reason: errorHeadline,
+        })),
+        intersections: [],
+      },
       csvBuffer: buildCsvBuffer([]),
       kmzBuffer: null,
     };
@@ -1349,6 +1433,8 @@ async function calculateOltToFdt(files, options = {}) {
   const csvBuffer = buildCsvBuffer(results);
   const kmzBuffer = await buildRoutesKmzBuffer(allOlts, results, intersections);
 
+  const mapIntersections = buildMapIntersections(intersections, 400);
+
   return {
     ok,
     error: errorHeadline,
@@ -1370,7 +1456,7 @@ async function calculateOltToFdt(files, options = {}) {
     },
     fileSummaries,
     olts: allOlts.map((o) => ({ name: o.name, sourceFile: o.sourceFile })),
-    intersections: intersections.map((ix, idx) => ({
+    intersections: mapIntersections.map((ix, idx) => ({
       no: idx + 1,
       cableAName: ix.cableAName,
       fileA: ix.fileA,
@@ -1379,7 +1465,22 @@ async function calculateOltToFdt(files, options = {}) {
       gapMeters: ix.gapMeters,
       crossFile: ix.crossFile,
     })),
-    results: results.map(({ pathCoords, fdtCoord, ...rest }) => rest),
+    results: results.map(({ pathCoords, fdtCoord, ...rest }) => ({
+      ...rest,
+      fdtLat: round6(fdtCoord.lat),
+      fdtLon: round6(fdtCoord.lon),
+      routeCoords: simplifyCoordsForMap(pathCoords, 220),
+    })),
+    mapData: {
+      cables: buildMapCables(allCables),
+      olts: allOlts.map((o) => ({
+        name: o.name,
+        sourceFile: o.sourceFile,
+        lat: round6(o.coord.lat),
+        lon: round6(o.coord.lon),
+      })),
+      intersections: mapIntersections,
+    },
     csvBuffer,
     kmzBuffer,
   };

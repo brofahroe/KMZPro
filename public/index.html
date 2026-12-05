@@ -16,6 +16,7 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <style>
     :root {
       --bg: #0f172a;
@@ -888,6 +889,192 @@
       padding: 12px 20px;
       border-top: 1px solid var(--border);
       background: rgba(15, 23, 42, 0.45);
+    }
+
+    /* --- KMZ Map Viewer (Tab 7) --- */
+    .kmz-map-card {
+      padding: 16px 20px;
+    }
+
+    .kmz-map-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .kmz-map-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .kmz-map-controls select {
+      padding: 6px 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 0.82rem;
+      max-width: 220px;
+    }
+
+    .kmz-map-controls button {
+      padding: 6px 11px;
+      font-size: 0.8rem;
+    }
+
+    .kmz-map-layers {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 12px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .kmz-map-layers label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      color: var(--text);
+    }
+
+    .kmz-map-viewport {
+      position: relative;
+      width: 100%;
+      height: 460px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #0b1120;
+    }
+
+    .kmz-map-card.fullscreen {
+      position: fixed;
+      inset: 12px;
+      z-index: 95;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+      box-shadow: 0 24px 64px rgba(2, 6, 23, 0.85);
+    }
+
+    .kmz-map-card.fullscreen .kmz-map-viewport {
+      flex: 1;
+      height: auto;
+      min-height: 320px;
+    }
+
+    #oltFdtLeafletMap,
+    #oltFdtCanvasMap {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    #oltFdtCanvasMap {
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #oltFdtCanvasMap:active {
+      cursor: grabbing;
+    }
+
+    .kmz-map-focus-pill {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      z-index: 500;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      max-width: calc(100% - 24px);
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: var(--text);
+      font-size: 0.8rem;
+      box-shadow: 0 6px 20px rgba(2, 6, 23, 0.55);
+    }
+
+    .kmz-map-focus-pill button {
+      padding: 4px 9px;
+      font-size: 0.74rem;
+    }
+
+    .kmz-map-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 10px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 999px;
+      display: inline-block;
+      border: 1.5px solid #0f172a;
+    }
+
+    .legend-line {
+      width: 18px;
+      height: 3px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .leaflet-container {
+      background: #0b1120;
+      font-family: inherit;
+    }
+
+    .leaflet-popup-content-wrapper,
+    .leaflet-popup-tip {
+      background: #1e293b;
+      color: #f1f5f9;
+      border: 1px solid #334155;
+    }
+
+    .leaflet-popup-content {
+      font-size: 0.82rem;
+      line-height: 1.45;
+    }
+
+    @media (max-width: 768px) {
+      .kmz-map-viewport {
+        height: 340px;
+      }
+
+      .kmz-map-controls {
+        width: 100%;
+      }
+
+      .kmz-map-controls select {
+        flex: 1;
+        max-width: none;
+      }
     }
 
     .tabs {
@@ -2589,6 +2776,52 @@
         <div id="oltFdtResultSection" class="hidden">
           <div id="oltFdtKpiGrid" class="kpi-grid"></div>
 
+          <div id="oltFdtMapCard" class="card kmz-map-card">
+            <div class="kmz-map-header">
+              <div>
+                <h3 style="font-size:1.02rem; margin:0;">🗺️ Display Jalur KMZ &amp; Rute OLT → FDT</h3>
+                <div id="oltFdtMapSubtitle" style="font-size:0.8rem; color:var(--muted);">Menampilkan seluruh jalur kabel KMZ, OLT, FDT, dan rute terhubung. Klik FDT di peta atau tombol Peta di tabel untuk fokus rute.</div>
+              </div>
+              <div class="kmz-map-controls">
+                <select id="oltFdtFocusRoute" aria-label="Pilih fokus rute FDT">
+                  <option value="ALL">Semua Jalur &amp; FDT</option>
+                </select>
+                <select id="oltFdtMapBasemap" aria-label="Pilih tampilan peta">
+                  <option value="dark">Peta Gelap</option>
+                  <option value="satellite">Satelit</option>
+                  <option value="street">Peta Jalan (OSM)</option>
+                  <option value="canvas">Polos (Offline Canvas)</option>
+                </select>
+                <button id="btnOltFdtMapFit" type="button" class="btn-secondary">Reset Zoom</button>
+                <button id="btnOltFdtMapFullscreen" type="button" class="btn-secondary">Layar Penuh</button>
+              </div>
+            </div>
+
+            <div class="kmz-map-layers">
+              <label><input type="checkbox" id="oltFdtShowAllCables" checked /> Semua Kabel KMZ</label>
+              <label><input type="checkbox" id="oltFdtShowRoutes" checked /> Rute OLT → FDT</label>
+              <label><input type="checkbox" id="oltFdtShowJunctions" checked /> Titik Persilangan</label>
+            </div>
+
+            <div id="oltFdtMapViewport" class="kmz-map-viewport">
+              <div id="oltFdtLeafletMap"></div>
+              <canvas id="oltFdtCanvasMap" class="hidden"></canvas>
+              <div id="oltFdtMapFocusPill" class="kmz-map-focus-pill hidden">
+                <span id="oltFdtMapFocusText"></span>
+                <button id="btnOltFdtClearFocus" type="button" class="btn-secondary">Tampilkan Semua</button>
+              </div>
+            </div>
+
+            <div class="kmz-map-legend">
+              <span class="legend-item"><span class="legend-dot" style="background:#f59e0b; width:13px; height:13px;"></span> OLT</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#22c55e;"></span> FDT Terhubung</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#ef4444;"></span> FDT Terputus</span>
+              <span class="legend-item"><span class="legend-line" style="background:#64748b;"></span> Kabel KMZ</span>
+              <span class="legend-item"><span class="legend-line" style="background:#38bdf8; height:4px;"></span> Rute OLT → FDT</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#facc15; width:9px; height:9px;"></span> Persilangan Kabel</span>
+            </div>
+          </div>
+
           <div class="card">
             <div class="toolbar">
               <div class="toolbar-left">
@@ -2666,8 +2899,8 @@
             <div class="guide-step">
               <span class="guide-step-num">4</span>
               <div>
-                <h4>Periksa Hasil atau Diagnostik Error</h4>
-                <p>Bila jalur terhubung, lihat jarak (m &amp; km), jumlah persilangan, dan urutan kabel yang dilalui. Bila tidak ada kabel yang bersilangan atau FDT terputus, panel error merah menampilkan alasan lengkap beserta jarak celah terdekatnya.</p>
+                <h4>Cek Peta Jalur KMZ &amp; Diagnostik</h4>
+                <p>Lihat langsung semua jalur kabel KMZ, titik OLT/FDT, persilangan, dan rute terpendek di <strong>Display Jalur KMZ</strong> (mendukung mode Satelit, Gelap, Jalan, dan Polos Offline). Klik FDT di peta atau tombol <strong>Peta</strong> di tabel untuk zoom ke rutenya. Bila jalur putus, panel error merah menampilkan jarak celah terdekatnya.</p>
               </div>
             </div>
             <div class="guide-step">
@@ -2757,12 +2990,14 @@
       </div>
       <div id="oltFdtModalBody" class="modal-body"></div>
       <div class="modal-footer">
+        <button id="btnFocusOltFdtMap" type="button" class="btn-secondary">🗺️ Lihat di Peta</button>
         <button id="btnCopyOltFdtDetail" type="button" class="btn-secondary">Salin Rincian</button>
         <button id="btnCloseOltFdtModalFooter" type="button" class="btn-primary">Tutup</button>
       </div>
     </div>
   </div>
 
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script>
     const dropzone = document.getElementById('dropzone');
     const fileInput = document.getElementById('fileInput');
@@ -2786,6 +3021,20 @@
     let cutSourceOpname = null;
     let cutSourceFromTab2 = false;
     let cutSourceLabel = '';
+    let oltFdtFiles = [];
+    let currentOltFdtData = null;
+    let oltFdtFocusedIdx = 'ALL';
+    let oltFdtLeafletMap = null;
+    let oltFdtTileLayer = null;
+    let oltFdtCanvasRenderer = null;
+    let oltFdtCablesGroup = null;
+    let oltFdtRoutesGroup = null;
+    let oltFdtJunctionsGroup = null;
+    let oltFdtMarkersGroup = null;
+    let oltFdtFdtMarkersByIdx = {};
+    let oltFdtLastBounds = null;
+    let canvasViewState = { minLon: 0, maxLon: 1, minLat: 0, maxLat: 1, scale: 1, offsetX: 0, offsetY: 0, initialized: false };
+    let canvasDrag = null;
 
     function showAlert(msg, type = 'error') {
       alertBox.textContent = msg;
@@ -3051,6 +3300,9 @@
       }
       if (target === 'cutcable' && !cutSourceFromTab2 && selectedFile && !currentOpname && cutRows.length === 0) {
         btnAnalyze.click();
+      }
+      if (target === 'oltfdt' && typeof refreshOltFdtMapSize === 'function') {
+        refreshOltFdtMapSize();
       }
     }
 
@@ -4306,9 +4558,483 @@
     const oltFdtStatusFilter = document.getElementById('oltFdtStatusFilter');
     const oltFdtRowCounter = document.getElementById('oltFdtRowCounter');
     const oltFdtTableBody = document.getElementById('oltFdtTableBody');
+    const oltFdtMapCard = document.getElementById('oltFdtMapCard');
+    const oltFdtMapSubtitle = document.getElementById('oltFdtMapSubtitle');
+    const oltFdtFocusRoute = document.getElementById('oltFdtFocusRoute');
+    const oltFdtMapBasemap = document.getElementById('oltFdtMapBasemap');
+    const btnOltFdtMapFit = document.getElementById('btnOltFdtMapFit');
+    const btnOltFdtMapFullscreen = document.getElementById('btnOltFdtMapFullscreen');
+    const oltFdtShowAllCables = document.getElementById('oltFdtShowAllCables');
+    const oltFdtShowRoutes = document.getElementById('oltFdtShowRoutes');
+    const oltFdtShowJunctions = document.getElementById('oltFdtShowJunctions');
+    const oltFdtLeafletEl = document.getElementById('oltFdtLeafletMap');
+    const oltFdtCanvasEl = document.getElementById('oltFdtCanvasMap');
+    const oltFdtMapFocusPill = document.getElementById('oltFdtMapFocusPill');
+    const oltFdtMapFocusText = document.getElementById('oltFdtMapFocusText');
+    const btnOltFdtClearFocus = document.getElementById('btnOltFdtClearFocus');
 
-    let oltFdtFiles = [];
-    let currentOltFdtData = null;
+    function isCanvasMapMode() {
+      return (oltFdtMapBasemap && oltFdtMapBasemap.value === 'canvas') || typeof L === 'undefined';
+    }
+
+    function refreshOltFdtMapSize() {
+      if (oltFdtLeafletMap && !isCanvasMapMode()) {
+        setTimeout(() => {
+          oltFdtLeafletMap.invalidateSize();
+        }, 60);
+      } else if (currentOltFdtData && isCanvasMapMode()) {
+        drawOltFdtCanvasMap(false);
+      }
+    }
+
+    function getMapPointsForDisplay(data) {
+      const md = data?.mapData || { cables: [], olts: [], intersections: [] };
+      const results = data?.results || [];
+      const fdts =
+        results.length > 0
+          ? results.map((r, idx) => ({ ...r, origIdx: idx }))
+          : (md.fdts || []).map((f, idx) => ({ ...f, origIdx: idx }));
+      return { cables: md.cables || [], olts: md.olts || [], intersections: md.intersections || [], fdts };
+    }
+
+    function collectBoundsCoords(data, focusIdx = 'ALL') {
+      const { cables, olts, fdts } = getMapPointsForDisplay(data);
+      const pts = [];
+      if (focusIdx !== 'ALL') {
+        const f = fdts[Number(focusIdx)];
+        if (f) {
+          if (f.routeCoords && f.routeCoords.length > 0) {
+            pts.push(...f.routeCoords);
+          }
+          if (Number.isFinite(f.fdtLat) && Number.isFinite(f.fdtLon)) {
+            pts.push([f.fdtLat, f.fdtLon]);
+          } else if (Number.isFinite(f.lat) && Number.isFinite(f.lon)) {
+            pts.push([f.lat, f.lon]);
+          }
+          const matchOlt = olts.find((o) => o.name === f.oltName);
+          if (matchOlt) pts.push([matchOlt.lat, matchOlt.lon]);
+        }
+      }
+      if (pts.length === 0) {
+        for (const c of cables) {
+          if (c.coords) pts.push(...c.coords);
+        }
+        for (const o of olts) pts.push([o.lat, o.lon]);
+        for (const f of fdts) {
+          if (Number.isFinite(f.fdtLat) && Number.isFinite(f.fdtLon)) pts.push([f.fdtLat, f.fdtLon]);
+          else if (Number.isFinite(f.lat) && Number.isFinite(f.lon)) pts.push([f.lat, f.lon]);
+        }
+      }
+      return pts;
+    }
+
+    function initLeafletMapIfNeeded() {
+      if (typeof L === 'undefined' || oltFdtLeafletMap) return;
+      oltFdtCanvasRenderer = L.canvas({ padding: 0.5 });
+      oltFdtLeafletMap = L.map(oltFdtLeafletEl, {
+        zoomControl: true,
+        preferCanvas: true,
+      }).setView([-6.96, 111.4], 13);
+      oltFdtCablesGroup = L.layerGroup().addTo(oltFdtLeafletMap);
+      oltFdtRoutesGroup = L.layerGroup().addTo(oltFdtLeafletMap);
+      oltFdtJunctionsGroup = L.layerGroup().addTo(oltFdtLeafletMap);
+      oltFdtMarkersGroup = L.layerGroup().addTo(oltFdtLeafletMap);
+      applyLeafletBasemap();
+    }
+
+    function applyLeafletBasemap() {
+      if (!oltFdtLeafletMap || typeof L === 'undefined') return;
+      if (oltFdtTileLayer) {
+        oltFdtLeafletMap.removeLayer(oltFdtTileLayer);
+        oltFdtTileLayer = null;
+      }
+      const mode = oltFdtMapBasemap.value;
+      if (mode === 'satellite') {
+        oltFdtTileLayer = L.tileLayer(
+          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+          { maxZoom: 19, attribution: 'Esri Satellite' }
+        );
+      } else if (mode === 'street') {
+        oltFdtTileLayer = L.tileLayer(
+          'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+          { maxZoom: 19, attribution: '© OpenStreetMap' }
+        );
+      } else if (mode === 'dark') {
+        oltFdtTileLayer = L.tileLayer(
+          'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+          { maxZoom: 19, attribution: '© CartoDB' }
+        );
+      }
+      if (oltFdtTileLayer) oltFdtTileLayer.addTo(oltFdtLeafletMap);
+    }
+
+    function updateFocusBanner() {
+      if (!currentOltFdtData || oltFdtFocusedIdx === 'ALL') {
+        oltFdtMapFocusPill.classList.add('hidden');
+        oltFdtMapSubtitle.textContent =
+          'Menampilkan seluruh jalur kabel KMZ, OLT, FDT, dan rute terhubung. Klik FDT di peta atau tombol Peta di tabel untuk fokus rute.';
+        return;
+      }
+      const row = (currentOltFdtData.results || [])[Number(oltFdtFocusedIdx)];
+      if (!row) {
+        oltFdtMapFocusPill.classList.add('hidden');
+        return;
+      }
+      oltFdtMapFocusText.textContent = row.connected
+        ? `Rute Fokus: ${row.oltName} → ${row.fdtName} (${row.distanceMeters} m / ${row.distanceKm} km, ${row.junctionCount}× persilangan)`
+        : `Fokus Terputus: ${row.fdtName} — ${row.reason}`;
+      oltFdtMapSubtitle.textContent = row.connected
+        ? `Menyorot rute ${row.oltName} → ${row.fdtName} (${row.distanceMeters} m)`
+        : `Menyorot lokasi FDT terputus: ${row.fdtName}`;
+      oltFdtMapFocusPill.classList.remove('hidden');
+    }
+
+    function fitOltFdtMapBounds(focusIdx = oltFdtFocusedIdx) {
+      if (!currentOltFdtData) return;
+      if (isCanvasMapMode()) {
+        drawOltFdtCanvasMap(true);
+        return;
+      }
+      if (!oltFdtLeafletMap || typeof L === 'undefined') return;
+      const pts = collectBoundsCoords(currentOltFdtData, focusIdx);
+      if (pts.length === 0) return;
+      const bounds = L.latLngBounds(pts);
+      oltFdtLastBounds = bounds;
+      oltFdtLeafletMap.fitBounds(bounds, { padding: [36, 36], maxZoom: 17 });
+    }
+
+    function renderOltFdtLeafletLayers() {
+      initLeafletMapIfNeeded();
+      if (!oltFdtLeafletMap || !currentOltFdtData) return;
+
+      oltFdtCablesGroup.clearLayers();
+      oltFdtRoutesGroup.clearLayers();
+      oltFdtJunctionsGroup.clearLayers();
+      oltFdtMarkersGroup.clearLayers();
+      oltFdtFdtMarkersByIdx = {};
+
+      const { cables, olts, intersections, fdts } = getMapPointsForDisplay(currentOltFdtData);
+      const isFocused = oltFdtFocusedIdx !== 'ALL';
+      const focusedNum = isFocused ? Number(oltFdtFocusedIdx) : -1;
+
+      if (oltFdtShowAllCables.checked) {
+        for (const cab of cables) {
+          if (!cab.coords || cab.coords.length < 2) continue;
+          const line = L.polyline(cab.coords, {
+            renderer: oltFdtCanvasRenderer,
+            color: isFocused ? '#475569' : '#64748b',
+            weight: isFocused ? 2 : 2.5,
+            opacity: isFocused ? 0.45 : 0.78,
+          });
+          line.bindPopup(
+            `<strong>${escHtml(cab.name)}</strong><br/>File: ${escHtml(cab.sourceFile)}<br/>Panjang 2D: ${cab.length2D} m`
+          );
+          line.addTo(oltFdtCablesGroup);
+        }
+      }
+
+      if (oltFdtShowRoutes.checked) {
+        const routePalette = ['#38bdf8', '#4ade80', '#facc15', '#fb923c', '#f472b6', '#a78bfa'];
+        fdts.forEach((f, idx) => {
+          if (!f.connected || !f.routeCoords || f.routeCoords.length < 2) return;
+          const isThis = isFocused && f.origIdx === focusedNum;
+          if (isFocused && !isThis) return;
+          const color = isThis ? '#38bdf8' : routePalette[idx % routePalette.length];
+          const routeLine = L.polyline(f.routeCoords, {
+            renderer: oltFdtCanvasRenderer,
+            color,
+            weight: isThis ? 5.5 : 3.2,
+            opacity: isThis ? 0.98 : 0.85,
+          });
+          routeLine.bindPopup(
+            `<strong>${escHtml(f.oltName)} → ${escHtml(f.fdtName)}</strong><br/>Jarak: <strong>${f.distanceMeters} m</strong> (${f.distanceKm} km)<br/>Persilangan: ${f.junctionCount}×`
+          );
+          routeLine.addTo(oltFdtRoutesGroup);
+        });
+      }
+
+      if (oltFdtShowJunctions.checked) {
+        for (const ix of intersections) {
+          const jMarker = L.circleMarker([ix.lat, ix.lon], {
+            renderer: oltFdtCanvasRenderer,
+            radius: ix.crossFile ? 4.5 : 3.2,
+            color: '#0f172a',
+            weight: 1,
+            fillColor: '#facc15',
+            fillOpacity: isFocused ? 0.55 : 0.9,
+          });
+          jMarker.bindPopup(
+            `<strong>Persilangan Kabel</strong><br/>${escHtml(ix.cableAName)} (${escHtml(ix.fileA)})<br/>↔ ${escHtml(ix.cableBName)} (${escHtml(ix.fileB)})<br/>Celah: ${ix.gapMeters} m`
+          );
+          jMarker.addTo(oltFdtJunctionsGroup);
+        }
+      }
+
+      for (const o of olts) {
+        const oltMarker = L.circleMarker([o.lat, o.lon], {
+          renderer: oltFdtCanvasRenderer,
+          radius: 8,
+          color: '#ffffff',
+          weight: 2,
+          fillColor: '#f59e0b',
+          fillOpacity: 1,
+        });
+        oltMarker.bindPopup(`<strong>OLT: ${escHtml(o.name)}</strong><br/>File: ${escHtml(o.sourceFile)}`);
+        oltMarker.addTo(oltFdtMarkersGroup);
+      }
+
+      for (const f of fdts) {
+        const lat = Number.isFinite(f.fdtLat) ? f.fdtLat : f.lat;
+        const lon = Number.isFinite(f.fdtLon) ? f.fdtLon : f.lon;
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+        const isThis = isFocused && f.origIdx === focusedNum;
+        const fdtMarker = L.circleMarker([lat, lon], {
+          renderer: oltFdtCanvasRenderer,
+          radius: isThis ? 9 : 6,
+          color: isThis ? '#38bdf8' : '#0f172a',
+          weight: isThis ? 3 : 1.5,
+          fillColor: f.connected ? '#22c55e' : '#ef4444',
+          fillOpacity: isFocused && !isThis ? 0.45 : 0.95,
+        });
+        const popupHtml = f.connected
+          ? `<strong>FDT: ${escHtml(f.fdtName)}</strong><br/>OLT: ${escHtml(f.oltName)}<br/>Jarak: <strong>${f.distanceMeters} m</strong> (${f.distanceKm} km)<br/>File: ${escHtml(f.fdtFile)}`
+          : `<strong>FDT: ${escHtml(f.fdtName)}</strong> (Terputus)<br/>File: ${escHtml(f.fdtFile)}<br/><span style="color:#fca5a5;">${escHtml(f.reason || '')}</span>`;
+        fdtMarker.bindPopup(popupHtml);
+        fdtMarker.on('click', () => {
+          if (currentOltFdtData?.results?.[f.origIdx]) {
+            focusRouteOnMap(f.origIdx, { scroll: false, fit: false });
+          }
+        });
+        fdtMarker.addTo(oltFdtMarkersGroup);
+        oltFdtFdtMarkersByIdx[f.origIdx] = fdtMarker;
+      }
+    }
+
+    function drawOltFdtCanvasMap(refit = false) {
+      if (!currentOltFdtData || !oltFdtCanvasEl) return;
+      const rect = oltFdtCanvasEl.parentElement.getBoundingClientRect();
+      const w = Math.max(300, Math.round(rect.width));
+      const h = Math.max(260, Math.round(rect.height));
+      const dpr = window.devicePixelRatio || 1;
+      if (oltFdtCanvasEl.width !== Math.round(w * dpr) || oltFdtCanvasEl.height !== Math.round(h * dpr)) {
+        oltFdtCanvasEl.width = Math.round(w * dpr);
+        oltFdtCanvasEl.height = Math.round(h * dpr);
+      }
+
+      const ctx = oltFdtCanvasEl.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const { cables, olts, intersections, fdts } = getMapPointsForDisplay(currentOltFdtData);
+      if (refit || !canvasViewState.initialized) {
+        const pts = collectBoundsCoords(currentOltFdtData, oltFdtFocusedIdx);
+        if (pts.length > 0) {
+          let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+          for (const [lat, lon] of pts) {
+            if (lat < minLat) minLat = lat;
+            if (lat > maxLat) maxLat = lat;
+            if (lon < minLon) minLon = lon;
+            if (lon > maxLon) maxLon = lon;
+          }
+          const midLatRad = (((minLat + maxLat) / 2) * Math.PI) / 180;
+          const lonScale = Math.max(0.2, Math.cos(midLatRad));
+          const spanX = Math.max(0.0005, (maxLon - minLon) * lonScale);
+          const spanY = Math.max(0.0005, maxLat - minLat);
+          const pad = 36;
+          const scale = Math.min((w - pad * 2) / spanX, (h - pad * 2) / spanY);
+          const cx = (minLon + maxLon) / 2;
+          const cy = (minLat + maxLat) / 2;
+          canvasViewState = {
+            cx,
+            cy,
+            lonScale,
+            scale,
+            initialized: true,
+          };
+        }
+      }
+
+      const toXY = (lat, lon) => {
+        const x = w / 2 + (lon - canvasViewState.cx) * canvasViewState.lonScale * canvasViewState.scale;
+        const y = h / 2 - (lat - canvasViewState.cy) * canvasViewState.scale;
+        return [x, y];
+      };
+
+      // Background + subtle grid
+      ctx.fillStyle = '#0b1120';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.32)';
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx < w; gx += 48) {
+        ctx.beginPath();
+        ctx.moveTo(gx, 0);
+        ctx.lineTo(gx, h);
+        ctx.stroke();
+      }
+      for (let gy = 0; gy < h; gy += 48) {
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        ctx.lineTo(w, gy);
+        ctx.stroke();
+      }
+
+      const isFocused = oltFdtFocusedIdx !== 'ALL';
+      const focusedNum = isFocused ? Number(oltFdtFocusedIdx) : -1;
+
+      if (oltFdtShowAllCables.checked) {
+        ctx.strokeStyle = isFocused ? 'rgba(100, 116, 139, 0.45)' : 'rgba(148, 163, 184, 0.72)';
+        ctx.lineWidth = isFocused ? 1.6 : 2.2;
+        for (const cab of cables) {
+          if (!cab.coords || cab.coords.length < 2) continue;
+          ctx.beginPath();
+          cab.coords.forEach(([lat, lon], i) => {
+            const [x, y] = toXY(lat, lon);
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+        }
+      }
+
+      if (oltFdtShowRoutes.checked) {
+        const routePalette = ['#38bdf8', '#4ade80', '#facc15', '#fb923c', '#f472b6', '#a78bfa'];
+        fdts.forEach((f, idx) => {
+          if (!f.connected || !f.routeCoords || f.routeCoords.length < 2) return;
+          const isThis = isFocused && f.origIdx === focusedNum;
+          if (isFocused && !isThis) return;
+          ctx.strokeStyle = isThis ? '#38bdf8' : routePalette[idx % routePalette.length];
+          ctx.lineWidth = isThis ? 4.5 : 2.8;
+          ctx.beginPath();
+          f.routeCoords.forEach(([lat, lon], i) => {
+            const [x, y] = toXY(lat, lon);
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+        });
+      }
+
+      if (oltFdtShowJunctions.checked) {
+        for (const ix of intersections) {
+          const [x, y] = toXY(ix.lat, ix.lon);
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.arc(x, y, ix.crossFile ? 3.5 : 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      for (const f of fdts) {
+        const lat = Number.isFinite(f.fdtLat) ? f.fdtLat : f.lat;
+        const lon = Number.isFinite(f.fdtLon) ? f.fdtLon : f.lon;
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+        const isThis = isFocused && f.origIdx === focusedNum;
+        const [x, y] = toXY(lat, lon);
+        ctx.fillStyle = f.connected ? '#22c55e' : '#ef4444';
+        ctx.strokeStyle = isThis ? '#38bdf8' : '#0f172a';
+        ctx.lineWidth = isThis ? 2.8 : 1.5;
+        ctx.beginPath();
+        ctx.arc(x, y, isThis ? 7.5 : 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        if (isThis || fdts.length <= 25) {
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '600 11px Segoe UI, sans-serif';
+          ctx.fillText(f.fdtName, x + 8, y + 4);
+        }
+      }
+
+      for (const o of olts) {
+        const [x, y] = toXY(o.lat, o.lon);
+        ctx.fillStyle = '#f59e0b';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x, y, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fef3c7';
+        ctx.font = '700 11px Segoe UI, sans-serif';
+        ctx.fillText(o.name, x + 10, y + 4);
+      }
+    }
+
+    if (oltFdtCanvasEl) {
+      oltFdtCanvasEl.addEventListener('wheel', (e) => {
+        if (!canvasViewState.initialized) return;
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.2 : 0.83;
+        canvasViewState.scale = Math.max(50, Math.min(2e7, canvasViewState.scale * factor));
+        drawOltFdtCanvasMap(false);
+      }, { passive: false });
+      oltFdtCanvasEl.addEventListener('pointerdown', (e) => {
+        canvasDrag = { x: e.clientX, y: e.clientY, cx: canvasViewState.cx, cy: canvasViewState.cy };
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (!canvasDrag || !canvasViewState.initialized) return;
+        const dx = e.clientX - canvasDrag.x;
+        const dy = e.clientY - canvasDrag.y;
+        canvasViewState.cx = canvasDrag.cx - dx / (canvasViewState.scale * canvasViewState.lonScale);
+        canvasViewState.cy = canvasDrag.cy + dy / canvasViewState.scale;
+        drawOltFdtCanvasMap(false);
+      });
+      window.addEventListener('pointerup', () => {
+        canvasDrag = null;
+      });
+    }
+
+    function renderOltFdtMap(refit = true) {
+      if (!currentOltFdtData) return;
+      const useCanvas = isCanvasMapMode();
+      oltFdtLeafletEl.classList.toggle('hidden', useCanvas);
+      oltFdtCanvasEl.classList.toggle('hidden', !useCanvas);
+      updateFocusBanner();
+
+      if (useCanvas) {
+        drawOltFdtCanvasMap(refit);
+      } else {
+        renderOltFdtLeafletLayers();
+        if (refit) fitOltFdtMapBounds(oltFdtFocusedIdx);
+        refreshOltFdtMapSize();
+      }
+    }
+
+    function focusRouteOnMap(origIdx, { scroll = true, fit = true } = {}) {
+      oltFdtFocusedIdx = origIdx === 'ALL' ? 'ALL' : String(origIdx);
+      if (oltFdtFocusRoute) oltFdtFocusRoute.value = oltFdtFocusedIdx;
+      renderOltFdtMap(fit);
+      if (scroll && oltFdtMapCard) {
+        oltFdtMapCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      if (!isCanvasMapMode() && oltFdtFocusedIdx !== 'ALL') {
+        const marker = oltFdtFdtMarkersByIdx[Number(oltFdtFocusedIdx)];
+        if (marker) marker.openPopup();
+      }
+    }
+
+    oltFdtMapBasemap.addEventListener('change', () => {
+      if (!isCanvasMapMode()) {
+        initLeafletMapIfNeeded();
+        applyLeafletBasemap();
+      }
+      renderOltFdtMap(false);
+    });
+    oltFdtFocusRoute.addEventListener('change', () => {
+      focusRouteOnMap(oltFdtFocusRoute.value, { scroll: false, fit: true });
+    });
+    btnOltFdtClearFocus.addEventListener('click', () => {
+      focusRouteOnMap('ALL', { scroll: false, fit: true });
+    });
+    btnOltFdtMapFit.addEventListener('click', () => {
+      fitOltFdtMapBounds(oltFdtFocusedIdx);
+    });
+    btnOltFdtMapFullscreen.addEventListener('click', () => {
+      const fs = oltFdtMapCard.classList.toggle('fullscreen');
+      btnOltFdtMapFullscreen.textContent = fs ? 'Perkecil' : 'Layar Penuh';
+      refreshOltFdtMapSize();
+    });
+    [oltFdtShowAllCables, oltFdtShowRoutes, oltFdtShowJunctions].forEach((cb) => {
+      cb.addEventListener('change', () => renderOltFdtMap(false));
+    });
 
     function setOltFdtFiles(fileList) {
       const arr = Array.from(fileList || []).filter((f) => /\.(kmz|kml)$/i.test(f.name));
@@ -4456,6 +5182,18 @@
         )
         .join('');
 
+      oltFdtFocusedIdx = 'ALL';
+      const results = data.results || [];
+      oltFdtFocusRoute.innerHTML =
+        '<option value="ALL">Semua Jalur &amp; FDT</option>' +
+        results
+          .map((r, idx) =>
+            `<option value="${idx}">${escHtml(r.fdtName)} (${r.connected ? `${r.distanceMeters} m` : 'Terputus'})</option>`
+          )
+          .join('');
+      oltFdtFocusRoute.value = 'ALL';
+
+      renderOltFdtMap(true);
       renderOltFdtTable();
     }
 
@@ -4465,11 +5203,15 @@
     const oltFdtModalBody = document.getElementById('oltFdtModalBody');
     const btnCloseOltFdtModal = document.getElementById('btnCloseOltFdtModal');
     const btnCloseOltFdtModalFooter = document.getElementById('btnCloseOltFdtModalFooter');
+    const btnFocusOltFdtMap = document.getElementById('btnFocusOltFdtMap');
     const btnCopyOltFdtDetail = document.getElementById('btnCopyOltFdtDetail');
     let activeOltFdtDetailCopyText = '';
+    let activeOltFdtDetailIdx = null;
 
-    function openOltFdtDetailModal(row) {
+    function openOltFdtDetailModal(row, origIdx = null) {
       if (!row || !oltFdtDetailModal) return;
+      activeOltFdtDetailIdx = origIdx;
+      if (btnFocusOltFdtMap) btnFocusOltFdtMap.classList.toggle('hidden', origIdx === null);
       oltFdtModalBadge.className = row.connected ? 'pill-ok' : 'pill-err';
       oltFdtModalBadge.textContent = row.connected ? 'TERHUBUNG' : 'TERPUTUS / ERROR';
       oltFdtModalTitle.textContent = row.connected
@@ -4544,6 +5286,15 @@
         closeOltFdtDetailModal();
       }
     });
+    if (btnFocusOltFdtMap) {
+      btnFocusOltFdtMap.addEventListener('click', () => {
+        const idx = activeOltFdtDetailIdx;
+        closeOltFdtDetailModal();
+        if (idx !== null && idx !== undefined) {
+          focusRouteOnMap(idx, { scroll: true, fit: true });
+        }
+      });
+    }
     if (btnCopyOltFdtDetail) {
       btnCopyOltFdtDetail.addEventListener('click', async () => {
         if (!activeOltFdtDetailCopyText) return;
@@ -4595,6 +5346,7 @@
             const detailLink = r.connected
               ? `<button type="button" class="link-detail" data-oltfdt-detail="${origIdx}">Lihat Rincian Jalur${segCount > 0 ? ` (${segCount} segmen)` : ''}</button>`
               : `<button type="button" class="link-detail link-detail-err" data-oltfdt-detail="${origIdx}">Lihat Alasan Error</button>`;
+            const mapLink = `<button type="button" class="link-detail" style="margin-left:8px; color:var(--muted);" data-oltfdt-map="${origIdx}">🗺️ Peta</button>`;
             return `
           <tr>
             <td>${idx + 1}</td>
@@ -4605,7 +5357,7 @@
             <td class="num" style="font-weight:700; color:${r.connected ? 'var(--primary)' : 'var(--muted)'};">${r.connected ? `${r.distanceMeters} m` : '-'}</td>
             <td class="num">${r.connected ? `${r.distanceKm} km` : '-'}</td>
             <td class="num">${r.connected ? `${r.junctionCount}×` : '-'}</td>
-            <td>${detailLink}</td>
+            <td>${detailLink}${mapLink}</td>
           </tr>`;
           }
         )
@@ -4613,11 +5365,17 @@
     }
 
     oltFdtTableBody.addEventListener('click', (e) => {
+      const mapBtn = e.target.closest('[data-oltfdt-map]');
+      if (mapBtn && currentOltFdtData) {
+        const origIdx = Number(mapBtn.dataset.oltfdtMap);
+        focusRouteOnMap(origIdx, { scroll: true, fit: true });
+        return;
+      }
       const btn = e.target.closest('[data-oltfdt-detail]');
       if (!btn || !currentOltFdtData) return;
       const origIdx = Number(btn.dataset.oltfdtDetail);
       const row = (currentOltFdtData.results || [])[origIdx];
-      if (row) openOltFdtDetailModal(row);
+      if (row) openOltFdtDetailModal(row, origIdx);
     });
 
     oltFdtSearch.addEventListener('input', renderOltFdtTable);

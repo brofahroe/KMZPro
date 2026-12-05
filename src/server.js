@@ -492,6 +492,7 @@ app.post('/api/oltfdt-analyze', upload.array('kmzFiles', 500), async (req, res) 
       olts: result.olts,
       intersections: result.intersections,
       results: result.results,
+      mapData: result.mapData,
     });
   } catch (err) {
     res.status(400).json({ error: err.message || 'Gagal menghitung jarak OLT ke FDT.' });
