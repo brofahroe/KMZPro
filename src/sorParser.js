@@ -50,15 +50,18 @@ function parseMapBlock(buf) {
   const numBlocks = buf.readUInt16LE(state.pos);
   state.pos += 2;
 
-  if (numBlocks < 2 || numBlocks > 100) {
+  if (numBlocks < 1 || numBlocks > 128) {
     throw new Error('Header Map .SOR tidak valid (jumlah blok tidak sesuai).');
   }
 
   const entries = [];
-  for (let i = 0; i < numBlocks - 1; i++) {
-    if (state.pos >= buf.length) break;
-    const name = readCString(buf, state, buf.length);
-    if (state.pos + 6 > buf.length) break;
+  const hasBoundedMap = mapSize > state.pos && mapSize < buf.length;
+  const maxDescriptors = hasBoundedMap ? numBlocks : Math.max(1, numBlocks - 1);
+  const limitOffset = hasBoundedMap ? mapSize : buf.length;
+
+  while (state.pos < limitOffset && entries.length < maxDescriptors) {
+    const name = readCString(buf, state, limitOffset);
+    if (!name || state.pos + 6 > limitOffset) break;
     const rev = buf.readUInt16LE(state.pos);
     state.pos += 2;
     const size = buf.readUInt32LE(state.pos);
@@ -183,9 +186,9 @@ function parseFxdParams(buf, block, isV2) {
     state.pos += 4;
   }
 
-  let tpw = state.pos + 2 <= block.end ? buf.readUInt16LE(state.pos) : 1;
+  let tpw = state.pos + 2 <= block.end ? buf.readUInt16LE(state.pos) : 0;
   state.pos += 2;
-  if (tpw < 1 || tpw > 32) tpw = 1;
+  if (tpw > 32) tpw = 0;
 
   const pulseWidthsNs = [];
   for (let i = 0; i < tpw; i++) {
@@ -234,10 +237,15 @@ function parseFxdParams(buf, block, isV2) {
     state.pos + 4 <= block.end ? buf.readInt32LE(state.pos) : 0;
   state.pos += 4;
 
-  const metersPer100ps = (1e-10 * SPEED_OF_LIGHT_MPS) / groupIndex;
+  const metersPer100psOneWay = (1e-10 * SPEED_OF_LIGHT_MPS) / groupIndex;
+  const metersPer100ps = metersPer100psOneWay / 2;
   const sampleSpacingMeters =
     dataSpacings100ps[0] > 0
       ? (dataSpacings100ps[0] / 10000) * metersPer100ps
+      : null;
+  const sampleSpacingMetersOneWay =
+    dataSpacings100ps[0] > 0
+      ? (dataSpacings100ps[0] / 10000) * metersPer100psOneWay
       : null;
 
   return {
@@ -249,16 +257,21 @@ function parseFxdParams(buf, block, isV2) {
     pulseWidthsNs,
     dataSpacing100ps: dataSpacings100ps[0] || null,
     sampleSpacingMeters,
+    sampleSpacingMetersOneWay,
     numDataPoints: numDataPointsList[0] || null,
     groupIndex: Math.round(groupIndex * 100000) / 100000,
     backscatterDb,
     numAverages,
     acqRangeMeters: Math.round(acqRange100ps * metersPer100ps * 10) / 10,
+    acqRangeMetersOneWay: Math.round(acqRange100ps * metersPer100psOneWay * 10) / 10,
     acqOffsetMeters: Math.round(acqOffset100ps * metersPer100ps * 10) / 10,
     acqOffsetDist,
     frontPanelOffsetMeters:
       Math.round(frontPanelOffset100ps * metersPer100ps * 10) / 10,
+    frontPanelOffsetMetersOneWay:
+      Math.round(frontPanelOffset100ps * metersPer100psOneWay * 10) / 10,
     metersPer100ps,
+    metersPer100psOneWay,
   };
 }
 
@@ -267,37 +280,50 @@ function classifyEventCode(eventCode, isLastEvent) {
   const c0 = code[0] || '0';
   const c1 = code[1] || 'F';
 
-  if (c1 === 'E' || (isLastEvent && c0 === '1' && c1 === 'F' && code.includes('E'))) {
+  const baseType =
+    c0 === '0'
+      ? 'Non-reflektif'
+      : c0 === '1'
+      ? 'Reflektif'
+      : c0 === '2'
+      ? 'Reflektif jenuh'
+      : 'Tidak diketahui';
+
+  const endMap = {
+    E: ' - ujung fiber',
+    A: ' - ditambahkan manual',
+    M: ' - dipindahkan manual',
+    F: ' - terdeteksi otomatis',
+    O: ' - di luar jangkauan alat',
+    D: ' - ujung fiber diubah manual',
+  };
+  const endSuffix = endMap[c1] || '';
+
+  if (c1 === 'E' || c1 === 'D' || (isLastEvent && c0 === '1' && code.includes('E'))) {
     return {
       kind: 'end',
-      typeLabel: 'End of Fiber (Ujung / Putus)',
-    };
-  }
-  if (c1 === 'E') {
-    return {
-      kind: 'end',
-      typeLabel: 'End of Fiber (Ujung / Putus)',
+      typeLabel: `${baseType}${endSuffix || ' - ujung fiber'}`,
     };
   }
   if (c0 === '1') {
     return {
       kind: 'reflective',
-      typeLabel: 'Reflective (Konektor / Pantulan / Putus)',
+      typeLabel: `${baseType}${endSuffix}`,
     };
   }
   if (c0 === '2') {
     return {
       kind: 'other',
-      typeLabel: 'Section / Lainnya',
+      typeLabel: `${baseType}${endSuffix}`,
     };
   }
   return {
     kind: 'splice',
-    typeLabel: 'Non-Reflective (Splice / Tekukan)',
+    typeLabel: `${baseType}${endSuffix}`,
   };
 }
 
-function parseKeyEvents(buf, block, isV2, metersPer100ps) {
+function parseKeyEvents(buf, block, isV2, metersPer100ps, metersPer100psOneWay) {
   if (!block) {
     return {
       events: [],
@@ -342,12 +368,14 @@ function parseKeyEvents(buf, block, isV2, metersPer100ps) {
 
     const comment = readCString(buf, state, block.end);
     const distanceMeters = Math.round(propTime100ps * metersPer100ps * 100) / 100;
+    const distanceMetersOneWay = Math.round(propTime100ps * metersPer100psOneWay * 100) / 100;
     const isLast = i === numEvents - 1;
     const { kind, typeLabel } = classifyEventCode(eventCode, isLast);
 
     events.push({
       eventNumber: eventNumber || i + 1,
       distanceMeters,
+      distanceMetersOneWay,
       distanceKm: Math.round((distanceMeters / 1000) * 10000) / 10000,
       propTime100ps,
       slopeDbPerKm: Math.round(slopeDbPerKm * 1000) / 1000,
@@ -448,7 +476,13 @@ function parseSorBuffer(buffer, filename = 'trace.sor') {
   const gen = parseGenParams(buffer, blocks.GenParams, isV2);
   const sup = parseSupParams(buffer, blocks.SupParams, isV2);
   const fxd = parseFxdParams(buffer, blocks.FxdParams, isV2);
-  const key = parseKeyEvents(buffer, blocks.KeyEvents, isV2, fxd.metersPer100ps);
+  const key = parseKeyEvents(
+    buffer,
+    blocks.KeyEvents,
+    isV2,
+    fxd.metersPer100ps,
+    fxd.metersPer100psOneWay
+  );
   const tracePoints = parseDataPts(buffer, blocks.DataPts, isV2, fxd);
 
   const endEvent =
@@ -457,10 +491,14 @@ function parseSorBuffer(buffer, filename = 'trace.sor') {
   const fiberLengthMeters = endEvent
     ? endEvent.distanceMeters
     : fxd.acqRangeMeters || 0;
+  const fiberLengthMetersOneWay = endEvent
+    ? endEvent.distanceMetersOneWay
+    : fxd.acqRangeMetersOneWay || 0;
 
   return {
     filename,
     sorVersion: version,
+    defaultTimeMode: 'roundtrip',
     info: {
       cableId: gen.cableId || '-',
       fiberId: gen.fiberId || '-',
@@ -471,15 +509,21 @@ function parseSorBuffer(buffer, filename = 'trace.sor') {
       groupIndex: fxd.groupIndex,
       distanceUnits: fxd.distanceUnits || 'mt',
       acqRangeMeters: fxd.acqRangeMeters || null,
+      acqRangeMetersOneWay: fxd.acqRangeMetersOneWay || null,
       sampleSpacingMeters: fxd.sampleSpacingMeters
         ? Math.round(fxd.sampleSpacingMeters * 1000) / 1000
         : null,
+      sampleSpacingMetersOneWay: fxd.sampleSpacingMetersOneWay
+        ? Math.round(fxd.sampleSpacingMetersOneWay * 1000) / 1000
+        : null,
       frontPanelOffsetMeters: fxd.frontPanelOffsetMeters || 0,
+      frontPanelOffsetMetersOneWay: fxd.frontPanelOffsetMetersOneWay || 0,
       supplier: sup.supplier || '-',
       deviceModel: sup.moduleId || sup.mainframeId || '-',
       timestampIso: fxd.timestampIso,
       eventCount: key.events.length,
       fiberLengthMeters,
+      fiberLengthMetersOneWay,
       endToEndLossDb: key.endToEndLossDb,
       opticalReturnLossDb: key.opticalReturnLossDb,
     },

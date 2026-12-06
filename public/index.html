@@ -1126,6 +1126,43 @@
       border: 1px solid rgba(56, 189, 248, 0.38);
     }
 
+    .otdr-warnings {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .otdr-warning-item {
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fde68a;
+    }
+
+    .otdr-route-segments {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 12px;
+      font-size: 0.8rem;
+    }
+
+    .seg-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: rgba(51, 65, 85, 0.65);
+      border: 1px solid var(--border);
+      color: #e2e8f0;
+      font-size: 0.78rem;
+    }
+
     .tabs {
       display: flex;
       gap: 8px;
@@ -2848,6 +2885,7 @@
               <label><input type="checkbox" id="oltFdtShowAllCables" checked /> Semua Kabel KMZ</label>
               <label><input type="checkbox" id="oltFdtShowRoutes" checked /> Rute OLT → FDT</label>
               <label><input type="checkbox" id="oltFdtShowJunctions" checked /> Titik Persilangan</label>
+              <label><input type="checkbox" id="oltFdtShowSpares" checked /> Slack &amp; JC</label>
               <label><input type="checkbox" id="oltFdtShowOtdr" checked /> Event OTDR (.SOR)</label>
             </div>
 
@@ -2867,6 +2905,8 @@
               <span class="legend-item"><span class="legend-line" style="background:#334155; border:1px solid #64748b;"></span> Kabel KMZ</span>
               <span class="legend-item"><span class="legend-line" style="background:#0284c7; height:4px;"></span> Rute OLT → FDT</span>
               <span class="legend-item"><span class="legend-dot" style="background:#facc15; width:9px; height:9px;"></span> Persilangan Kabel</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#f97316; width:10px; height:10px;"></span> Slack (+20m)</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#8b5cf6; width:10px; height:10px;"></span> Joint Closure</span>
               <span class="legend-item"><span class="legend-dot" style="background:#d946ef; width:11px; height:11px;"></span> Event OTDR</span>
               <span class="legend-item"><span class="legend-dot" style="background:#dc2626; border-color:#ffffff; width:12px; height:12px;"></span> Ujung / Putus OTDR</span>
             </div>
@@ -2876,7 +2916,7 @@
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
               <div>
                 <h3 style="font-size:1.05rem; margin:0;">📡 Compare OTDR (.SOR) vs Jalur KMZ</h3>
-                <p style="font-size:0.84rem; color:var(--muted);">Unggah file hasil ukur OTDR (<strong>.sor</strong>) untuk memetakan setiap jarak event (splice, konektor, putus/EOF) langsung ke koordinat jalur KMZ di peta.</p>
+                <p style="font-size:0.84rem; color:var(--muted);">Unggah file hasil ukur OTDR (<strong>.sor</strong>) untuk memetakan setiap jarak event secara presisi mengikuti segmen kabel, lokasi <strong>Slack (+20m)</strong>, <strong>Joint Closure</strong>, dan extra spare (logika <strong>FTTHMap FaultCheck</strong>).</p>
               </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <button id="btnExportOtdrCsv" type="button" class="btn-success" disabled>Download Compare (.csv)</button>
@@ -2914,16 +2954,11 @@
                 </div>
                 <div class="otdr-controls-grid" style="margin-top:10px;">
                   <div class="form-group" style="margin-bottom:0;">
-                    <label for="otdrScaleMode">Mode Pemetaan Jarak</label>
-                    <select id="otdrScaleMode">
-                      <option value="1to1">1:1 Aktual (meter OTDR = meter KMZ)</option>
-                      <option value="autoscale">Auto-Scale (Ujung Fiber = Ujung Jalur KMZ)</option>
-                      <option value="factor">Kompensasi Slack / Sagging (%)</option>
+                    <label for="otdrSorTimeMode">Rumus Jarak .SOR</label>
+                    <select id="otdrSorTimeMode">
+                      <option value="roundtrip">Round-Trip ÷ 2 (Logika FTTHMap)</option>
+                      <option value="oneway">One-Way 1× (Standar Telcordia)</option>
                     </select>
-                  </div>
-                  <div id="otdrSlackPctWrap" class="form-group hidden" style="margin-bottom:0;">
-                    <label for="otdrSlackPct">Slack / Kelebihan Fiber (%)</label>
-                    <input type="number" id="otdrSlackPct" value="3" min="-50" max="100" step="0.5" />
                   </div>
                 </div>
               </div>
@@ -2931,6 +2966,8 @@
 
             <div id="otdrResultArea" class="hidden" style="margin-top:16px;">
               <div id="otdrKpiGrid" class="kpi-grid"></div>
+              <div id="otdrWarnings" class="otdr-warnings hidden"></div>
+              <div id="otdrRouteSegments" class="otdr-route-segments hidden"></div>
               <div id="otdrScaleNote" class="formula-note" style="margin-top:0; margin-bottom:12px;"></div>
               <div id="otdrTraceWrap" class="otdr-trace-wrap hidden">
                 <canvas id="otdrTraceCanvas"></canvas>
@@ -2943,7 +2980,8 @@
                       <th>EVENT</th>
                       <th>TIPE EVENT</th>
                       <th class="num">JARAK OTDR (m)</th>
-                      <th class="num">POSISI KMZ (m)</th>
+                      <th>POSISI DI RUTE</th>
+                      <th class="num">SISA KE UJUNG PATH</th>
                       <th class="num">LOSS / REFL</th>
                       <th>TIANG / TITIK TERDEKAT &amp; KOORDINAT</th>
                       <th class="num">AKSI</th>
@@ -3039,8 +3077,8 @@
             <div class="guide-step">
               <span class="guide-step-num">5</span>
               <div>
-                <h4>Compare OTDR (.SOR) vs KMZ</h4>
-                <p>Unggah file <span class="guide-code">.sor</span> pada panel <strong>Compare OTDR (.SOR) vs Jalur KMZ</strong>, pilih jalur referensi, arah tembak (OLT → FDT atau sebaliknya), serta offset launch cable. Semua titik event OTDR langsung tampil di peta OSM lengkap dengan koordinat, tiang terdekat, grafik trace, dan link Google Maps.</p>
+                <h4>Compare OTDR (.SOR) vs KMZ (Logika FTTHMap FaultCheck)</h4>
+                <p>Unggah file <span class="guide-code">.sor</span> pada panel <strong>Compare OTDR (.SOR) vs Jalur KMZ</strong>, pilih jalur referensi, arah tembak (OLT → FDT atau sebaliknya), rumus waktu tempuh <span class="guide-code">.sor</span> (default <strong>Round-Trip ÷ 2</strong> seperti FTTHMap, atau <strong>One-Way 1×</strong>), serta offset launch cable. Sistem menghitung panjang optik tiap segmen termasuk titik <strong>Slack (+20m)</strong>, <strong>Joint Closure</strong>, dan extra spare kabel sehingga posisi event OTDR lebih presisi.</p>
               </div>
             </div>
             <div class="guide-step">
@@ -3170,6 +3208,7 @@
     let oltFdtCablesGroup = null;
     let oltFdtRoutesGroup = null;
     let oltFdtJunctionsGroup = null;
+    let oltFdtSparesGroup = null;
     let oltFdtMarkersGroup = null;
     let oltFdtFdtMarkersByIdx = {};
     let oltFdtLastBounds = null;
@@ -4711,6 +4750,7 @@
     const oltFdtShowAllCables = document.getElementById('oltFdtShowAllCables');
     const oltFdtShowRoutes = document.getElementById('oltFdtShowRoutes');
     const oltFdtShowJunctions = document.getElementById('oltFdtShowJunctions');
+    const oltFdtShowSpares = document.getElementById('oltFdtShowSpares');
     const oltFdtShowOtdr = document.getElementById('oltFdtShowOtdr');
     const oltFdtLeafletEl = document.getElementById('oltFdtLeafletMap');
     const oltFdtCanvasEl = document.getElementById('oltFdtCanvasMap');
@@ -4733,13 +4773,20 @@
     }
 
     function getMapPointsForDisplay(data) {
-      const md = data?.mapData || { cables: [], olts: [], intersections: [] };
+      const md = data?.mapData || { cables: [], olts: [], intersections: [], slacks: [], jointClosures: [] };
       const results = data?.results || [];
       const fdts =
         results.length > 0
           ? results.map((r, idx) => ({ ...r, origIdx: idx }))
           : (md.fdts || []).map((f, idx) => ({ ...f, origIdx: idx }));
-      return { cables: md.cables || [], olts: md.olts || [], intersections: md.intersections || [], fdts };
+      return {
+        cables: md.cables || [],
+        olts: md.olts || [],
+        intersections: md.intersections || [],
+        slacks: md.slacks || [],
+        jointClosures: md.jointClosures || [],
+        fdts,
+      };
     }
 
     function collectBoundsCoords(data, focusIdx = 'ALL') {
@@ -4783,6 +4830,7 @@
       oltFdtCablesGroup = L.layerGroup().addTo(oltFdtLeafletMap);
       oltFdtRoutesGroup = L.layerGroup().addTo(oltFdtLeafletMap);
       oltFdtJunctionsGroup = L.layerGroup().addTo(oltFdtLeafletMap);
+      oltFdtSparesGroup = L.layerGroup().addTo(oltFdtLeafletMap);
       oltFdtMarkersGroup = L.layerGroup().addTo(oltFdtLeafletMap);
       applyLeafletBasemap();
     }
@@ -4844,10 +4892,11 @@
       oltFdtCablesGroup.clearLayers();
       oltFdtRoutesGroup.clearLayers();
       oltFdtJunctionsGroup.clearLayers();
+      if (oltFdtSparesGroup) oltFdtSparesGroup.clearLayers();
       oltFdtMarkersGroup.clearLayers();
       oltFdtFdtMarkersByIdx = {};
 
-      const { cables, olts, intersections, fdts } = getMapPointsForDisplay(currentOltFdtData);
+      const { cables, olts, intersections, slacks, jointClosures, fdts } = getMapPointsForDisplay(currentOltFdtData);
       const isFocused = oltFdtFocusedIdx !== 'ALL';
       const focusedNum = isFocused ? Number(oltFdtFocusedIdx) : -1;
 
@@ -4901,6 +4950,54 @@
             `<strong>Persilangan Kabel</strong><br/>${escHtml(ix.cableAName)} (${escHtml(ix.fileA)})<br/>↔ ${escHtml(ix.cableBName)} (${escHtml(ix.fileB)})<br/>Celah: ${ix.gapMeters} m`
           );
           jMarker.addTo(oltFdtJunctionsGroup);
+        }
+      }
+
+      if (oltFdtShowSpares && oltFdtShowSpares.checked && oltFdtSparesGroup) {
+        let displaySlacks = slacks;
+        let displayJcs = jointClosures;
+        if (isFocused) {
+          const focusedRow = fdts.find((f) => f.origIdx === focusedNum);
+          if (focusedRow && Array.isArray(focusedRow.segments)) {
+            displaySlacks = [];
+            displayJcs = [];
+            focusedRow.segments.forEach((seg) => {
+              (seg.slacks || []).forEach((s) => displaySlacks.push({ ...s, cableName: seg.cableName }));
+              (seg.jointClosures || []).forEach((jc) => displayJcs.push({ ...jc, cableName: seg.cableName }));
+            });
+          }
+        }
+        for (const s of displaySlacks) {
+          if (!Number.isFinite(s.lat) || !Number.isFinite(s.lon)) continue;
+          const sm = L.circleMarker([s.lat, s.lon], {
+            renderer: oltFdtCanvasRenderer,
+            radius: 5.5,
+            color: '#ffffff',
+            weight: 1.5,
+            fillColor: '#f97316',
+            fillOpacity: 0.95,
+          });
+          sm.bindPopup(
+            `<strong>Slack: ${escHtml(s.name)}</strong><br/>Spare: <strong>+${s.spareMeters} m</strong>` +
+              (s.cableName ? `<br/>Kabel: ${escHtml(s.cableName)}` : s.sourceFile ? `<br/>File: ${escHtml(s.sourceFile)}` : '')
+          );
+          sm.addTo(oltFdtSparesGroup);
+        }
+        for (const jc of displayJcs) {
+          if (!Number.isFinite(jc.lat) || !Number.isFinite(jc.lon)) continue;
+          const jcm = L.circleMarker([jc.lat, jc.lon], {
+            renderer: oltFdtCanvasRenderer,
+            radius: 5.5,
+            color: '#ffffff',
+            weight: 1.5,
+            fillColor: '#8b5cf6',
+            fillOpacity: 0.95,
+          });
+          jcm.bindPopup(
+            `<strong>Joint Closure: ${escHtml(jc.name)}</strong>` +
+              (jc.cableName ? `<br/>Kabel: ${escHtml(jc.cableName)}` : jc.sourceFile ? `<br/>File: ${escHtml(jc.sourceFile)}` : '')
+          );
+          jcm.addTo(oltFdtSparesGroup);
         }
       }
 
@@ -4965,8 +5062,11 @@
           const gmapsUrl = `https://www.google.com/maps?q=${ev.lat},${ev.lon}`;
           m.bindPopup(
             `<strong>OTDR Event #${ev.eventNumber}</strong> (${escHtml(ev.typeLabel)})<br/>` +
-              `Jarak OTDR: <strong>${ev.distanceMeters} m</strong> (Posisi KMZ: <strong>${ev.kmzPosMeters} m</strong>)<br/>` +
-              `Loss: ${ev.lossDb ?? '-'} dB` +
+              `Jarak OTDR: <strong>${ev.activeDistanceMeters} m</strong>` +
+              (ev.routeCable ? `<br/>Posisi: <strong>${escHtml(ev.routeCable)}</strong>` : '') +
+              (ev.matchedSlack ? `<br/><span style="color:#fdba74;">Slack: <strong>${escHtml(ev.matchedSlack)}</strong></span>` : '') +
+              (ev.remainingM !== null && ev.remainingM !== undefined ? `<br/>Sisa ke ujung: <strong>${ev.remainingM.toFixed(1)} m</strong>` : '') +
+              `<br/>Loss: ${ev.lossDb ?? '-'} dB` +
               (ev.reflectanceDb !== null ? ` | Refl: ${ev.reflectanceDb} dB` : '') +
               `<br/>Koordinat: ${ev.lat.toFixed(6)}, ${ev.lon.toFixed(6)}` +
               (ev.nearestLabel ? `<br/>Dekat: <strong>${escHtml(ev.nearestLabel)}</strong>` : '') +
@@ -4997,7 +5097,7 @@
       const ctx = oltFdtCanvasEl.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const { cables, olts, intersections, fdts } = getMapPointsForDisplay(currentOltFdtData);
+      const { cables, olts, intersections, slacks, jointClosures, fdts } = getMapPointsForDisplay(currentOltFdtData);
       if (refit || !canvasViewState.initialized) {
         const pts = collectBoundsCoords(currentOltFdtData, oltFdtFocusedIdx);
         if (pts.length > 0) {
@@ -5096,6 +5196,44 @@
         }
       }
 
+      if (oltFdtShowSpares && oltFdtShowSpares.checked) {
+        let displaySlacks = slacks;
+        let displayJcs = jointClosures;
+        if (isFocused) {
+          const focusedRow = fdts.find((f) => f.origIdx === focusedNum);
+          if (focusedRow && Array.isArray(focusedRow.segments)) {
+            displaySlacks = [];
+            displayJcs = [];
+            focusedRow.segments.forEach((seg) => {
+              (seg.slacks || []).forEach((s) => displaySlacks.push(s));
+              (seg.jointClosures || []).forEach((jc) => displayJcs.push(jc));
+            });
+          }
+        }
+        for (const s of displaySlacks) {
+          if (!Number.isFinite(s.lat) || !Number.isFinite(s.lon)) continue;
+          const [x, y] = toXY(s.lat, s.lon);
+          ctx.fillStyle = '#f97316';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        for (const jc of displayJcs) {
+          if (!Number.isFinite(jc.lat) || !Number.isFinite(jc.lon)) continue;
+          const [x, y] = toXY(jc.lat, jc.lon);
+          ctx.fillStyle = '#8b5cf6';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
       for (const f of fdts) {
         const lat = Number.isFinite(f.fdtLat) ? f.fdtLat : f.lat;
         const lon = Number.isFinite(f.fdtLon) ? f.fdtLon : f.lon;
@@ -5113,6 +5251,54 @@
           ctx.fillStyle = '#e2e8f0';
           ctx.font = '600 11px Segoe UI, sans-serif';
           ctx.fillText(f.fdtName, x + 8, y + 4);
+        }
+      }
+
+      if (oltFdtShowSpares && oltFdtShowSpares.checked && oltFdtSparesGroup) {
+        let displaySlacks = slacks;
+        let displayJcs = jointClosures;
+        if (isFocused) {
+          const focusedRow = fdts.find((f) => f.origIdx === focusedNum);
+          if (focusedRow && Array.isArray(focusedRow.segments)) {
+            displaySlacks = [];
+            displayJcs = [];
+            focusedRow.segments.forEach((seg) => {
+              (seg.slacks || []).forEach((s) => displaySlacks.push({ ...s, cableName: seg.cableName }));
+              (seg.jointClosures || []).forEach((jc) => displayJcs.push({ ...jc, cableName: seg.cableName }));
+            });
+          }
+        }
+        for (const s of displaySlacks) {
+          if (!Number.isFinite(s.lat) || !Number.isFinite(s.lon)) continue;
+          const sm = L.circleMarker([s.lat, s.lon], {
+            renderer: oltFdtCanvasRenderer,
+            radius: 5.5,
+            color: '#ffffff',
+            weight: 1.5,
+            fillColor: '#f97316',
+            fillOpacity: 0.95,
+          });
+          sm.bindPopup(
+            `<strong>Slack: ${escHtml(s.name)}</strong><br/>Spare: <strong>+${s.spareMeters} m</strong>` +
+              (s.cableName ? `<br/>Kabel: ${escHtml(s.cableName)}` : s.sourceFile ? `<br/>File: ${escHtml(s.sourceFile)}` : '')
+          );
+          sm.addTo(oltFdtSparesGroup);
+        }
+        for (const jc of displayJcs) {
+          if (!Number.isFinite(jc.lat) || !Number.isFinite(jc.lon)) continue;
+          const jcm = L.circleMarker([jc.lat, jc.lon], {
+            renderer: oltFdtCanvasRenderer,
+            radius: 5.5,
+            color: '#ffffff',
+            weight: 1.5,
+            fillColor: '#8b5cf6',
+            fillOpacity: 0.95,
+          });
+          jcm.bindPopup(
+            `<strong>Joint Closure: ${escHtml(jc.name)}</strong>` +
+              (jc.cableName ? `<br/>Kabel: ${escHtml(jc.cableName)}` : jc.sourceFile ? `<br/>File: ${escHtml(jc.sourceFile)}` : '')
+          );
+          jcm.addTo(oltFdtSparesGroup);
         }
       }
 
@@ -5149,7 +5335,7 @@
           ctx.stroke();
           ctx.fillStyle = '#f5d0fe';
           ctx.font = '700 10px Segoe UI, sans-serif';
-          ctx.fillText(`E${ev.eventNumber} (${ev.distanceMeters}m)`, x + 8, y - 4);
+          ctx.fillText(`E${ev.eventNumber} (${ev.activeDistanceMeters}m)`, x + 8, y - 4);
         });
       }
     }
@@ -5228,7 +5414,7 @@
       btnOltFdtMapFullscreen.textContent = fs ? 'Perkecil' : 'Layar Penuh';
       refreshOltFdtMapSize();
     });
-    [oltFdtShowAllCables, oltFdtShowRoutes, oltFdtShowJunctions, oltFdtShowOtdr].forEach((cb) => {
+    [oltFdtShowAllCables, oltFdtShowRoutes, oltFdtShowJunctions, oltFdtShowSpares, oltFdtShowOtdr].forEach((cb) => {
       if (cb) cb.addEventListener('change', () => renderOltFdtMap(false));
     });
 
@@ -5583,20 +5769,20 @@
     oltFdtSearch.addEventListener('input', renderOltFdtTable);
     oltFdtStatusFilter.addEventListener('change', renderOltFdtTable);
 
-    // --- OTDR (.SOR) Compare vs KMZ ---
+    // --- OTDR (.SOR) Compare vs KMZ (Logika FTTHMap FaultCheck) ---
     const otdrSorDropzone = document.getElementById('otdrSorDropzone');
     const otdrSorInput = document.getElementById('otdrSorInput');
     const otdrSorFileName = document.getElementById('otdrSorFileName');
     const otdrRefPath = document.getElementById('otdrRefPath');
     const otdrDirection = document.getElementById('otdrDirection');
     const otdrLaunchOffset = document.getElementById('otdrLaunchOffset');
-    const otdrScaleMode = document.getElementById('otdrScaleMode');
-    const otdrSlackPctWrap = document.getElementById('otdrSlackPctWrap');
-    const otdrSlackPct = document.getElementById('otdrSlackPct');
+    const otdrSorTimeMode = document.getElementById('otdrSorTimeMode');
     const btnExportOtdrCsv = document.getElementById('btnExportOtdrCsv');
     const btnClearOtdr = document.getElementById('btnClearOtdr');
     const otdrResultArea = document.getElementById('otdrResultArea');
     const otdrKpiGrid = document.getElementById('otdrKpiGrid');
+    const otdrWarnings = document.getElementById('otdrWarnings');
+    const otdrRouteSegments = document.getElementById('otdrRouteSegments');
     const otdrScaleNote = document.getElementById('otdrScaleNote');
     const otdrTraceWrap = document.getElementById('otdrTraceWrap');
     const otdrTraceCanvas = document.getElementById('otdrTraceCanvas');
@@ -5613,38 +5799,114 @@
       return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
-    function buildPolylineChainage(coords) {
-      const ch = [0];
-      for (let i = 1; i < coords.length; i++) {
-        ch.push(ch[i - 1] + haversineMetersClient(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]));
+    function pointOnPolylineLatLon(points, distance) {
+      if (!points || points.length === 0) return null;
+      if (distance <= 0 || points.length === 1) {
+        return { lat: points[0][0], lon: points[0][1] };
       }
-      return ch;
-    }
-
-    function interpolateLatLonOnPolyline(coords, chainages, targetMeters) {
-      if (!coords || coords.length === 0) return null;
-      const total = chainages[chainages.length - 1] || 0;
-      if (targetMeters <= 0 || coords.length === 1) {
-        return { lat: coords[0][0], lon: coords[0][1] };
-      }
-      if (targetMeters >= total) {
-        const last = coords[coords.length - 1];
-        return { lat: last[0], lon: last[1] };
-      }
-      for (let i = 0; i < coords.length - 1; i++) {
-        const c0 = chainages[i];
-        const c1 = chainages[i + 1];
-        if (targetMeters >= c0 && targetMeters <= c1) {
-          const span = c1 - c0;
-          const t = span > 0 ? (targetMeters - c0) / span : 0;
+      let rem = distance;
+      for (let i = 1; i < points.length; i++) {
+        const segLen = haversineMetersClient(points[i - 1][0], points[i - 1][1], points[i][0], points[i][1]);
+        if (rem <= segLen) {
+          const frac = segLen <= 0 ? 0 : rem / segLen;
           return {
-            lat: coords[i][0] + t * (coords[i + 1][0] - coords[i][0]),
-            lon: coords[i][1] + t * (coords[i + 1][1] - coords[i][1]),
+            lat: points[i - 1][0] + (points[i][0] - points[i - 1][0]) * frac,
+            lon: points[i - 1][1] + (points[i][1] - points[i - 1][1]) * frac,
           };
         }
+        rem -= segLen;
       }
-      const last = coords[coords.length - 1];
+      const last = points[points.length - 1];
       return { lat: last[0], lon: last[1] };
+    }
+
+    function locateOpticalDistanceClient(segments, opticalDistance) {
+      if (!Array.isArray(segments) || segments.length === 0 || opticalDistance < 0) {
+        return null;
+      }
+      let remaining = opticalDistance;
+
+      for (let sIdx = 0; sIdx < segments.length; sIdx++) {
+        const segment = segments[sIdx];
+        const opticalLength = segment.opticalLengthM || 0;
+
+        if (remaining > opticalLength) {
+          remaining -= opticalLength;
+          continue;
+        }
+
+        const geoLength = segment.geoLengthM || 0;
+        const extraSpare = segment.extraSpareM || 0;
+        const stretchFactor = geoLength > 0 ? (geoLength + extraSpare) / geoLength : 1.0;
+
+        let prevGeoOffset = 0.0;
+        for (const slack of segment.slacks || []) {
+          const slackOffset = slack.geoOffsetM || 0;
+          const spanOptical = Math.max(0.0, (slackOffset - prevGeoOffset) * stretchFactor);
+
+          if (remaining <= spanOptical) {
+            const geoDist = prevGeoOffset + (stretchFactor > 0 ? remaining / stretchFactor : 0.0);
+            return {
+              point: pointOnPolylineLatLon(segment.points, geoDist),
+              cableName: segment.cableName,
+              sourceFile: segment.sourceFile,
+              segmentIndex: sIdx,
+              matchedSlack: null,
+            };
+          }
+
+          remaining -= spanOptical;
+
+          if (remaining <= (slack.spareMeters || 0)) {
+            return {
+              point: pointOnPolylineLatLon(segment.points, slackOffset),
+              cableName: segment.cableName,
+              sourceFile: segment.sourceFile,
+              segmentIndex: sIdx,
+              matchedSlack: slack.name,
+            };
+          }
+
+          remaining -= slack.spareMeters || 0;
+          prevGeoOffset = slackOffset;
+        }
+
+        const geoDist = Math.min(
+          geoLength,
+          prevGeoOffset + (stretchFactor > 0 ? remaining / stretchFactor : 0.0)
+        );
+        return {
+          point: pointOnPolylineLatLon(segment.points, geoDist),
+          cableName: segment.cableName,
+          sourceFile: segment.sourceFile,
+          segmentIndex: sIdx,
+          matchedSlack: null,
+        };
+      }
+
+      return null;
+    }
+
+    function reverseRouteSegments(segments) {
+      return [...segments].reverse().map((seg) => {
+        const geoLen = seg.geoLengthM || 0;
+        return {
+          ...seg,
+          points: [...(seg.points || [])].reverse(),
+          slacks: [...(seg.slacks || [])]
+            .map((s) => ({
+              ...s,
+              geoOffsetM: Math.max(0, Math.round((geoLen - (s.geoOffsetM || 0)) * 100) / 100),
+            }))
+            .sort((a, b) => a.geoOffsetM - b.geoOffsetM),
+          jointClosures: [...(seg.jointClosures || [])]
+            .map((jc) => ({
+              ...jc,
+              geoOffsetM: Math.max(0, Math.round((geoLen - (jc.geoOffsetM || 0)) * 100) / 100),
+            }))
+            .sort((a, b) => a.geoOffsetM - b.geoOffsetM),
+        };
+      });
     }
 
     function findNearestFeatureLabel(lat, lon) {
@@ -5668,6 +5930,20 @@
         if (d < bestDist) {
           bestDist = d;
           bestLabel = `FDT ${r.fdtName} (${d.toFixed(1)} m)`;
+        }
+      }
+      for (const s of md.slacks || []) {
+        const d = haversineMetersClient(lat, lon, s.lat, s.lon);
+        if (d < bestDist) {
+          bestDist = d;
+          bestLabel = `Slack ${s.name} (${d.toFixed(1)} m)`;
+        }
+      }
+      for (const jc of md.jointClosures || []) {
+        const d = haversineMetersClient(lat, lon, jc.lat, jc.lon);
+        if (d < bestDist) {
+          bestDist = d;
+          bestLabel = `JC ${jc.name} (${d.toFixed(1)} m)`;
         }
       }
       for (const p of md.poles || []) {
@@ -5696,19 +5972,27 @@
       const options = [];
       const results = data?.results || [];
       results.forEach((r, idx) => {
-        if (r.connected && r.routeCoords && r.routeCoords.length >= 2) {
+        if (r.connected && ((r.segments && r.segments.length > 0) || (r.routeCoords && r.routeCoords.length >= 2))) {
+          const optInfo =
+            r.opticalLengthMeters && r.opticalLengthMeters > r.distanceMeters
+              ? ` | optik ${r.opticalLengthMeters} m`
+              : '';
           options.push({
             value: `route:${idx}`,
-            label: `Rute: ${r.oltName} → ${r.fdtName} (${r.distanceMeters} m)`,
+            label: `Rute: ${r.oltName} → ${r.fdtName} (${r.distanceMeters} m${optInfo})`,
           });
         }
       });
       const cables = data?.mapData?.cables || [];
       cables.forEach((c, idx) => {
         if (c.coords && c.coords.length >= 2) {
+          const optInfo =
+            c.opticalLengthM && c.opticalLengthM > c.length2D
+              ? ` | optik ${c.opticalLengthM} m`
+              : '';
           options.push({
             value: `cable:${idx}`,
-            label: `Kabel: ${c.name} [${c.sourceFile}] (${c.length2D} m)`,
+            label: `Kabel: ${c.name} [${c.sourceFile}] (${c.length2D} m${optInfo})`,
           });
         }
       });
@@ -5725,33 +6009,78 @@
       }
     }
 
-    function getSelectedOtdrRefPolyline() {
+    function getSelectedOtdrRoute() {
       if (!currentOltFdtData || !otdrRefPath.value) return null;
       const [kind, idxStr] = otdrRefPath.value.split(':');
       const idx = Number(idxStr);
       if (kind === 'route') {
         const r = (currentOltFdtData.results || [])[idx];
-        if (!r || !r.routeCoords || r.routeCoords.length < 2) return null;
+        if (!r || !r.connected) return null;
+        const segments =
+          Array.isArray(r.segments) && r.segments.length > 0
+            ? r.segments
+            : r.routeCoords && r.routeCoords.length >= 2
+            ? [
+                {
+                  cableName: r.routeSummary || `${r.oltName} → ${r.fdtName}`,
+                  sourceFile: r.fdtFile || '-',
+                  geoLengthM: r.distanceMeters || 0,
+                  slackSpareM: 0,
+                  extraSpareM: 0,
+                  opticalLengthM: r.distanceMeters || 0,
+                  gapBeforeM: r.oltSnapMeters ?? 0,
+                  slacks: [],
+                  jointClosures: [],
+                  points: r.routeCoords,
+                },
+              ]
+            : [];
+        if (segments.length === 0) return null;
         return {
           kind: 'route',
           idx,
           label: `${r.oltName} → ${r.fdtName}`,
-          coords: r.routeCoords,
-          reportedMeters: r.distanceMeters,
+          segments,
+          endpointGapM: r.endpointGapM ?? r.oltSnapMeters ?? 0,
+          targetGapM: r.targetGapM ?? r.fdtSnapMeters ?? null,
+          maxConnectionGapM: r.maxConnectionGapM ?? 0,
         };
       }
       if (kind === 'cable') {
         const c = (currentOltFdtData.mapData?.cables || [])[idx];
         if (!c || !c.coords || c.coords.length < 2) return null;
+        const geoLen = c.geoLengthM ?? c.length2D ?? 0;
+        const slackSpare = c.slackSpareM ?? 0;
+        const extraSpare = c.extraSpareM ?? 0;
+        const opticalLen = c.opticalLengthM ?? geoLen + slackSpare + extraSpare;
         return {
           kind: 'cable',
           idx,
           label: c.name,
-          coords: c.coords,
-          reportedMeters: c.length2D,
+          segments: [
+            {
+              cableName: c.name,
+              sourceFile: c.sourceFile || '-',
+              geoLengthM: geoLen,
+              slackSpareM: slackSpare,
+              extraSpareM: extraSpare,
+              opticalLengthM: opticalLen,
+              gapBeforeM: 0,
+              slacks: c.slacks || [],
+              jointClosures: c.jointClosures || [],
+              points: c.coords,
+            },
+          ],
+          endpointGapM: 0,
+          targetGapM: null,
+          maxConnectionGapM: 0,
         };
       }
       return null;
+    }
+
+    function getOtdrTimeScale() {
+      return otdrSorTimeMode && otdrSorTimeMode.value === 'oneway' ? 2 : 1;
     }
 
     function drawOtdrTraceChart() {
@@ -5771,6 +6100,7 @@
         otdrTraceCanvas.height = Math.round(h * dpr);
       }
 
+      const scale = getOtdrTimeScale();
       const ctx = otdrTraceCanvas.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = '#0b1120';
@@ -5780,7 +6110,8 @@
       let minY = Infinity;
       let maxY = -Infinity;
       for (const [d, y] of pts) {
-        if (d > maxD) maxD = d;
+        const sd = d * scale;
+        if (sd > maxD) maxD = sd;
         if (y < minY) minY = y;
         if (y > maxY) maxY = y;
       }
@@ -5817,7 +6148,7 @@
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       pts.forEach(([d, y], i) => {
-        const px = xOf(d);
+        const px = xOf(d * scale);
         const py = yOf(y);
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
@@ -5826,7 +6157,7 @@
 
       // Event vertical markers
       otdrMappedEvents.forEach((ev, idx) => {
-        const px = xOf(ev.distanceMeters);
+        const px = xOf(ev.activeDistanceMeters);
         const isFoc = otdrFocusedEventIdx === idx;
         ctx.strokeStyle = ev.kind === 'end' ? '#ef4444' : isFoc ? '#facc15' : 'rgba(217, 70, 239, 0.7)';
         ctx.lineWidth = isFoc ? 2 : 1;
@@ -5855,67 +6186,134 @@
 
       const info = currentOtdrData.info || {};
       const events = currentOtdrData.events || [];
-      const ref = getSelectedOtdrRefPolyline();
+      const ref = getSelectedOtdrRoute();
       const launchOffset = Math.max(0, parseFloat(otdrLaunchOffset.value) || 0);
       const direction = otdrDirection.value === 'reverse' ? 'reverse' : 'forward';
-      const scaleMode = otdrScaleMode.value;
-      const slackPct = parseFloat(otdrSlackPct.value) || 0;
+      const timeMode = otdrSorTimeMode && otdrSorTimeMode.value === 'oneway' ? 'oneway' : 'roundtrip';
 
-      otdrSlackPctWrap.classList.toggle('hidden', scaleMode !== 'factor');
+      const directedSegments = ref
+        ? direction === 'reverse'
+          ? reverseRouteSegments(ref.segments)
+          : ref.segments
+        : [];
+      const routeLengthM = directedSegments.reduce((s, seg) => s + (seg.geoLengthM || 0), 0);
+      const slackSpareM = directedSegments.reduce((s, seg) => s + (seg.slackSpareM || 0), 0);
+      const extraSpareM = directedSegments.reduce((s, seg) => s + (seg.extraSpareM || 0), 0);
+      const totalCableLengthM = directedSegments.reduce((s, seg) => s + (seg.opticalLengthM || 0), 0);
+      const slackCount = directedSegments.reduce((s, seg) => s + (seg.slacks ? seg.slacks.length : 0), 0);
 
-      const rawCoords = ref ? ref.coords : [];
-      const directedCoords = direction === 'reverse' ? [...rawCoords].reverse() : rawCoords;
-      const chainages = directedCoords.length >= 2 ? buildPolylineChainage(directedCoords) : [0];
-      const kmzPolyMeters = chainages[chainages.length - 1] || 0;
-      const kmzRefMeters = ref?.reportedMeters || kmzPolyMeters;
+      const endpointGapM = ref
+        ? direction === 'reverse'
+          ? ref.targetGapM ?? 0
+          : ref.endpointGapM ?? 0
+        : 0;
+      const targetGapM = ref
+        ? direction === 'reverse'
+          ? ref.endpointGapM
+          : ref.targetGapM
+        : null;
+      const maxConnectionGapM = ref ? ref.maxConnectionGapM ?? 0 : 0;
 
-      const eofRaw = info.fiberLengthMeters || (events.length > 0 ? events[events.length - 1].distanceMeters : 0);
+      const eofRaw =
+        timeMode === 'oneway'
+          ? info.fiberLengthMetersOneWay ?? (info.fiberLengthMeters || 0) * 2
+          : info.fiberLengthMeters || 0;
       const eofNet = Math.max(0, eofRaw - launchOffset);
 
-      let scaleFactor = 1.0;
-      let noteHtml = '';
-      if (!ref || kmzPolyMeters <= 0) {
-        noteHtml = '⚠️ Pilih jalur referensi KMZ yang valid agar titik koordinat event dapat dipetakan ke peta.';
-      } else if (scaleMode === 'autoscale' && eofNet > 0) {
-        scaleFactor = kmzPolyMeters / eofNet;
-        const diffPct = ((eofNet - kmzRefMeters) / Math.max(1, kmzRefMeters)) * 100;
-        noteHtml = `Auto-Scale aktif: Panjang OTDR bersih <strong>${eofNet.toFixed(1)} m</strong> dipetakan ke panjang jalur KMZ <strong>${kmzRefMeters.toFixed(1)} m</strong> (selisih fiber vs peta: <strong>${diffPct >= 0 ? '+' : ''}${diffPct.toFixed(2)}%</strong>).`;
-      } else if (scaleMode === 'factor') {
-        const div = Math.max(0.1, 1 + slackPct / 100);
-        scaleFactor = 1 / div;
-        noteHtml = `Kompensasi Slack <strong>${slackPct}%</strong>: Posisi Peta KMZ = (Jarak OTDR − ${launchOffset} m) ÷ ${div.toFixed(3)}.`;
+      if (!ref || totalCableLengthM <= 0) {
+        otdrScaleNote.innerHTML =
+          '⚠️ Pilih jalur referensi KMZ yang valid agar titik koordinat event dapat dipetakan ke peta.';
       } else {
-        const diffMeters = eofNet - kmzRefMeters;
-        noteHtml = `Mode 1:1 Aktual (Launch Offset <strong>${launchOffset} m</strong>) — Panjang fiber OTDR <strong>${eofNet.toFixed(1)} m</strong> vs Jalur KMZ <strong>${kmzRefMeters.toFixed(1)} m</strong> (selisih <strong>${diffMeters >= 0 ? '+' : ''}${diffMeters.toFixed(1)} m</strong>).`;
+        const diffMeters = eofNet - totalCableLengthM;
+        const modeLabel =
+          timeMode === 'roundtrip'
+            ? 'Round-Trip ÷ 2 (Logika FTTHMap)'
+            : 'One-Way 1× (Telcordia SR-4731)';
+        otdrScaleNote.innerHTML = `Logika <strong>FTTHMap FaultCheck</strong> [${modeLabel}] — Peta <strong>${routeLengthM.toFixed(1)} m</strong> + Slack (${slackCount} titik: <strong>${slackSpareM.toFixed(1)} m</strong>)${
+          extraSpareM > 0 ? ` + Extra Spare <strong>${extraSpareM.toFixed(1)} m</strong>` : ''
+        } = Total Optik <strong>${totalCableLengthM.toFixed(1)} m</strong> | EOF Bersih OTDR <strong>${eofNet.toFixed(1)} m</strong> (selisih <strong>${
+          diffMeters >= 0 ? '+' : ''
+        }${diffMeters.toFixed(1)} m</strong>).`;
       }
-      otdrScaleNote.innerHTML = noteHtml;
+
+      // Warnings (exact FTTHMap 50m threshold)
+      const warnings = [];
+      if (ref && endpointGapM > 50) {
+        warnings.push(
+          `Perangkat acuan awal berjarak ${endpointGapM.toFixed(1)} m (> 50 m) dari ujung path terdekat. Pastikan jalur dan arah pengukuran benar.`
+        );
+      }
+      if (ref && targetGapM !== null && targetGapM > 50) {
+        warnings.push(
+          `Ujung akhir path berjarak ${targetGapM.toFixed(1)} m (> 50 m) dari perangkat tujuan.`
+        );
+      }
+      if (ref && maxConnectionGapM > 50) {
+        warnings.push(
+          `Ada celah ${maxConnectionGapM.toFixed(1)} m (> 50 m) antara segmen kabel berurutan.`
+        );
+      }
+      if (warnings.length > 0) {
+        otdrWarnings.innerHTML = warnings
+          .map((w) => `<div class="otdr-warning-item">⚠️ ${escHtml(w)}</div>`)
+          .join('');
+        otdrWarnings.classList.remove('hidden');
+      } else {
+        otdrWarnings.innerHTML = '';
+        otdrWarnings.classList.add('hidden');
+      }
+
+      // Route segment badges
+      if (directedSegments.length > 0) {
+        otdrRouteSegments.innerHTML =
+          '<strong>Urutan rute:</strong> ' +
+          directedSegments
+            .map((seg, i) => {
+              const sCount = seg.slacks ? seg.slacks.length : 0;
+              const slackTag = sCount > 0 ? ` + ${sCount} slack (${seg.slackSpareM.toFixed(0)}m)` : '';
+              return `<span class="seg-badge">${i + 1}. ${escHtml(seg.cableName)} (${seg.geoLengthM.toFixed(1)}m${slackTag})</span>`;
+            })
+            .join('');
+        otdrRouteSegments.classList.remove('hidden');
+      } else {
+        otdrRouteSegments.innerHTML = '';
+        otdrRouteSegments.classList.add('hidden');
+      }
 
       otdrMappedEvents = events.map((ev, idx) => {
-        const netOtdr = ev.distanceMeters - launchOffset;
-        let kmzPosMeters = netOtdr * scaleFactor;
+        const activeDist =
+          timeMode === 'oneway'
+            ? ev.distanceMetersOneWay ?? Math.round(ev.distanceMeters * 2 * 100) / 100
+            : ev.distanceMeters;
+        const netOtdr = activeDist - launchOffset;
         let outOfRangeNote = '';
+        let posResult = null;
+        let remainingM = null;
 
         if (netOtdr < 0) {
           outOfRangeNote = `Masih di Launch Cable (${netOtdr.toFixed(1)} m)`;
-          kmzPosMeters = 0;
-        } else if (kmzPolyMeters > 0 && kmzPosMeters > kmzPolyMeters) {
-          outOfRangeNote = `Melebihi ujung KMZ (+${(kmzPosMeters - kmzPolyMeters).toFixed(1)} m)`;
+        } else if (ref && totalCableLengthM > 0) {
+          if (netOtdr <= totalCableLengthM) {
+            posResult = locateOpticalDistanceClient(directedSegments, netOtdr);
+            remainingM = totalCableLengthM - netOtdr;
+          } else {
+            outOfRangeNote = `Di luar path (+${(netOtdr - totalCableLengthM).toFixed(1)} m)`;
+          }
         }
 
-        let pos = null;
-        if (directedCoords.length >= 2) {
-          const clamped = Math.max(0, Math.min(kmzPolyMeters, kmzPosMeters));
-          pos = interpolateLatLonOnPolyline(directedCoords, chainages, clamped);
-        }
-        const nearestLabel = pos ? findNearestFeatureLabel(pos.lat, pos.lon) : '';
+        const point = posResult?.point || null;
+        const nearestLabel = point ? findNearestFeatureLabel(point.lat, point.lon) : '';
 
         return {
           ...ev,
           idx,
+          activeDistanceMeters: Math.round(activeDist * 100) / 100,
           netOtdrMeters: Math.round(netOtdr * 10) / 10,
-          kmzPosMeters: Math.round(kmzPosMeters * 10) / 10,
-          lat: pos ? pos.lat : null,
-          lon: pos ? pos.lon : null,
+          lat: point ? point.lat : null,
+          lon: point ? point.lon : null,
+          routeCable: posResult?.cableName || null,
+          matchedSlack: posResult?.matchedSlack || null,
+          remainingM: remainingM !== null ? Math.round(remainingM * 10) / 10 : null,
           nearestLabel,
           outOfRangeNote,
         };
@@ -5923,24 +6321,31 @@
 
       const kpis = [
         {
+          label: 'Panjang Rute (Peta)',
+          value: ref ? `${routeLengthM.toFixed(1)} m` : '-',
+          sub: ref ? `${directedSegments.length} segmen kabel` : 'Pilih jalur KMZ',
+        },
+        {
+          label: 'Spare Kabel (Slack/Dll)',
+          value: ref ? `${(slackSpareM + extraSpareM).toFixed(1)} m` : '-',
+          sub: ref
+            ? `${slackCount} slack${extraSpareM > 0 ? ` + ${extraSpareM.toFixed(1)}m extra` : ''}`
+            : '-',
+        },
+        {
+          label: 'Total Panjang Optik',
+          value: ref ? `${totalCableLengthM.toFixed(1)} m` : '-',
+          sub: ref ? `Acuan awal: ${endpointGapM.toFixed(1)} m` : '-',
+        },
+        {
           label: 'Panjang Fiber (EOF)',
-          value: `${eofRaw} m`,
-          sub: `${(eofRaw / 1000).toFixed(3)} km | ${info.wavelengthNm || '-'} nm`,
+          value: `${eofRaw.toFixed(1)} m`,
+          sub: `n = ${info.groupIndex || 1.468} | ${info.wavelengthNm || '-'} nm`,
         },
         {
-          label: 'Total Event OTDR',
-          value: events.length,
-          sub: `n = ${info.groupIndex || 1.468} | PW ${info.pulseWidthNs || '-'} ns`,
-        },
-        {
-          label: 'End-to-End Loss',
-          value: info.endToEndLossDb !== null ? `${info.endToEndLossDb} dB` : '-',
-          sub: info.opticalReturnLossDb !== null ? `ORL: ${info.opticalReturnLossDb} dB` : (info.supplier || '-'),
-        },
-        {
-          label: 'Selisih EOF vs KMZ',
-          value: ref ? `${(eofNet - kmzRefMeters) >= 0 ? '+' : ''}${(eofNet - kmzRefMeters).toFixed(1)} m` : '-',
-          sub: ref ? `KMZ: ${kmzRefMeters} m` : 'Pilih jalur KMZ',
+          label: 'Selisih EOF vs Optik',
+          value: ref ? `${eofNet - totalCableLengthM >= 0 ? '+' : ''}${(eofNet - totalCableLengthM).toFixed(1)} m` : '-',
+          sub: `${events.length} event | E2E ${info.endToEndLossDb !== null ? `${info.endToEndLossDb} dB` : '-'}`,
         },
       ];
       otdrKpiGrid.innerHTML = kpis
@@ -5951,20 +6356,30 @@
 
       otdrEventTableBody.innerHTML =
         otdrMappedEvents.length === 0
-          ? '<tr><td colspan="8" style="text-align:center; color:var(--muted);">Tidak ada event pada file .SOR ini.</td></tr>'
+          ? '<tr><td colspan="9" style="text-align:center; color:var(--muted);">Tidak ada event pada file .SOR ini.</td></tr>'
           : otdrMappedEvents
               .map((ev, idx) => {
                 const badgeCls =
                   ev.kind === 'end' ? 'pill-err' : ev.kind === 'reflective' ? 'pill-info' : 'pill-warn';
+                const routePosHtml = ev.routeCable
+                  ? `<div><strong>${escHtml(ev.routeCable)}</strong>${
+                      ev.matchedSlack
+                        ? ` <span class="pill-warn" style="margin-left:4px;">Slack: ${escHtml(ev.matchedSlack)}</span>`
+                        : ''
+                    }</div>`
+                  : '<span style="color:var(--muted);">-</span>';
+                const remHtml =
+                  ev.remainingM !== null
+                    ? `${ev.remainingM.toFixed(1)} m`
+                    : ev.outOfRangeNote
+                    ? `<span style="color:#fca5a5; font-size:0.78rem;">${escHtml(ev.outOfRangeNote)}</span>`
+                    : '-';
                 const coordHtml =
                   Number.isFinite(ev.lat) && Number.isFinite(ev.lon)
                     ? `<div>${ev.lat.toFixed(6)}, ${ev.lon.toFixed(6)}</div>`
                     : '<span style="color:var(--muted);">-</span>';
                 const nearHtml = ev.nearestLabel
                   ? `<div style="font-size:0.76rem; color:var(--success);">${escHtml(ev.nearestLabel)}</div>`
-                  : '';
-                const warnHtml = ev.outOfRangeNote
-                  ? `<div style="font-size:0.75rem; color:#fcd34d;">⚠️ ${escHtml(ev.outOfRangeNote)}</div>`
                   : '';
                 const gmapsBtn =
                   Number.isFinite(ev.lat) && Number.isFinite(ev.lon)
@@ -5979,10 +6394,11 @@
                     <td>${idx + 1}</td>
                     <td><strong>Event #${ev.eventNumber}</strong>${ev.comment ? `<div style="font-size:0.74rem; color:var(--muted);">${escHtml(ev.comment)}</div>` : ''}</td>
                     <td><span class="${badgeCls}">${escHtml(ev.typeLabel)}</span></td>
-                    <td class="num"><strong>${ev.distanceMeters} m</strong>${launchOffset > 0 ? `<div style="font-size:0.72rem; color:var(--muted);">bersih: ${ev.netOtdrMeters} m</div>` : ''}</td>
-                    <td class="num" style="color:var(--primary); font-weight:700;">${ref ? `${ev.kmzPosMeters} m` : '-'}</td>
+                    <td class="num"><strong>${ev.activeDistanceMeters} m</strong>${launchOffset > 0 ? `<div style="font-size:0.72rem; color:var(--muted);">bersih: ${ev.netOtdrMeters} m</div>` : ''}</td>
+                    <td>${routePosHtml}</td>
+                    <td class="num">${remHtml}</td>
                     <td class="num">${ev.lossDb !== null ? `${ev.lossDb} dB` : '-'}${ev.reflectanceDb !== null ? `<div style="font-size:0.72rem; color:var(--muted);">${ev.reflectanceDb} dB</div>` : ''}</td>
-                    <td class="remark">${coordHtml}${nearHtml}${warnHtml}</td>
+                    <td class="remark">${coordHtml}${nearHtml}</td>
                     <td class="num">${mapBtn}${gmapsBtn}</td>
                   </tr>`;
               })
@@ -6049,12 +6465,12 @@
       });
     }
 
-    [otdrRefPath, otdrDirection, otdrScaleMode].forEach((el) => {
+    [otdrRefPath, otdrDirection, otdrSorTimeMode].forEach((el) => {
       if (el) el.addEventListener('change', recomputeOtdrComparison);
     });
-    [otdrLaunchOffset, otdrSlackPct].forEach((el) => {
-      if (el) el.addEventListener('input', recomputeOtdrComparison);
-    });
+    if (otdrLaunchOffset) {
+      otdrLaunchOffset.addEventListener('input', recomputeOtdrComparison);
+    }
 
     if (otdrEventTableBody) {
       otdrEventTableBody.addEventListener('click', (e) => {
@@ -6069,16 +6485,20 @@
         if (!currentOtdrData || otdrMappedEvents.length === 0) return;
         const rect = otdrTraceCanvas.getBoundingClientRect();
         const clickX = e.clientX - rect.left;
+        const scale = getOtdrTimeScale();
         const pts = currentOtdrData.tracePoints || [];
         let maxD = 1;
-        for (const [d] of pts) if (d > maxD) maxD = d;
+        for (const [d] of pts) {
+          const sd = d * scale;
+          if (sd > maxD) maxD = sd;
+        }
         const padL = 42, padR = 16;
         const plotW = Math.max(1, rect.width - padL - padR);
         const targetDist = ((clickX - padL) / plotW) * maxD;
         let bestIdx = -1;
         let bestDiff = Infinity;
         otdrMappedEvents.forEach((ev, idx) => {
-          const diff = Math.abs(ev.distanceMeters - targetDist);
+          const diff = Math.abs(ev.activeDistanceMeters - targetDist);
           if (diff < bestDiff) {
             bestDiff = diff;
             bestIdx = idx;
@@ -6105,14 +6525,18 @@
     if (btnExportOtdrCsv) {
       btnExportOtdrCsv.addEventListener('click', () => {
         if (otdrMappedEvents.length === 0) return;
-        const ref = getSelectedOtdrRefPolyline();
+        const ref = getSelectedOtdrRoute();
+        const timeMode = otdrSorTimeMode && otdrSorTimeMode.value === 'oneway' ? 'One-Way 1x' : 'Round-Trip /2';
         const header = [
           'NO',
           'EVENT',
           'TIPE EVENT',
+          'RUMUS SOR',
           'JARAK OTDR (m)',
-          'JARAK BERSIH (m)',
-          'POSISI DI KMZ (m)',
+          'JARAK OPTIK BERSIH (m)',
+          'POSISI KABEL',
+          'SLACK COCOK',
+          'SISA KE UJUNG PATH (m)',
           'LOSS (dB)',
           'REFLECTANCE (dB)',
           'LAT',
@@ -6128,9 +6552,12 @@
               i + 1,
               `Event #${ev.eventNumber}`,
               `"${(ev.typeLabel || '').replace(/"/g, '""')}"`,
-              ev.distanceMeters,
+              timeMode,
+              ev.activeDistanceMeters,
               ev.netOtdrMeters,
-              ev.kmzPosMeters,
+              `"${(ev.routeCable || '-').replace(/"/g, '""')}"`,
+              `"${(ev.matchedSlack || '-').replace(/"/g, '""')}"`,
+              ev.remainingM !== null ? ev.remainingM : '',
               ev.lossDb ?? '',
               ev.reflectanceDb ?? '',
               ev.lat ?? '',

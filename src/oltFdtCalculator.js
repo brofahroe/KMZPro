@@ -168,10 +168,89 @@ function isFdtPlacemarkName(name) {
   return /(?:^|[^A-Z])(FDT|ODC)/i.test(s);
 }
 
+const SLACK_SPARE_DEFAULT_M = 20.0;
+const MAX_COMPONENT_MATCH_DISTANCE_M = 100.0;
+
 function isIgnoredPointFolder(name) {
   return /^(BOUNDARY\b|HP\b|FAT\b|SLACK\b|NEW\s+POLE|EXISTING\s+POLE|POLE\b|TIANG\b|JC\b|JOINT\s*CLOSURE)/i.test(
     (name || '').trim()
   );
+}
+
+function isBoundaryOrHpFolder(name) {
+  return /^(BOUNDARY\b|HP\b|.*\bDROP\b|.*\bSLING\b)/i.test((name || '').trim());
+}
+
+function isSlackFolderOrName(name) {
+  return /slack/i.test((name || '').trim());
+}
+
+function isJointClosureFolderOrName(name) {
+  return /joint[\s_-]*closure|\bclosure\b|\bjc(?:\d+|\b|[-_])/i.test((name || '').trim());
+}
+
+function extractSlackSpareMeters(pmName, pm) {
+  const ed = pm?.ExtendedData;
+  const checkVal = (items) => {
+    const arr = Array.isArray(items) ? items : items ? [items] : [];
+    for (const it of arr) {
+      const key = String(it?.['@_name'] || '').toLowerCase();
+      if (/^(spare|spare_length_meters|slack|length|panjang)$/.test(key)) {
+        const num = parseFloat(getText(it?.value ?? it));
+        if (Number.isFinite(num) && num >= 0 && num <= 1000) return num;
+      }
+    }
+    return null;
+  };
+  if (ed) {
+    const v1 = checkVal(ed.Data);
+    if (v1 !== null) return v1;
+    const sds = Array.isArray(ed.SchemaData) ? ed.SchemaData : ed.SchemaData ? [ed.SchemaData] : [];
+    for (const sd of sds) {
+      const v2 = checkVal(sd.SimpleData);
+      if (v2 !== null) return v2;
+    }
+  }
+  const m =
+    (pmName || '').match(/(?:slack|spare)[^\d]{0,12}(\d+(?:\.\d+)?)\s*m\b/i) ||
+    (pmName || '').match(/(?:^|[\s([_-])(\d+(?:\.\d+)?)\s*m(?:\b|\))/i);
+  if (m) {
+    const val = parseFloat(m[1]);
+    if (Number.isFinite(val) && val >= 1 && val <= 500) return val;
+  }
+  return SLACK_SPARE_DEFAULT_M;
+}
+
+function extractCableNominalLength(pmName, pm, len2D) {
+  const ed = pm?.ExtendedData;
+  const checkVal = (items) => {
+    const arr = Array.isArray(items) ? items : items ? [items] : [];
+    for (const it of arr) {
+      const key = String(it?.['@_name'] || '').toLowerCase();
+      if (/^(length|length_meters|panjang|cable_length|nominal_length)$/.test(key)) {
+        const num = parseFloat(getText(it?.value ?? it));
+        if (Number.isFinite(num) && num > 0) return num;
+      }
+    }
+    return null;
+  };
+  if (ed) {
+    const v1 = checkVal(ed.Data);
+    if (v1 !== null && v1 >= len2D * 0.5) return v1;
+    const sds = Array.isArray(ed.SchemaData) ? ed.SchemaData : ed.SchemaData ? [ed.SchemaData] : [];
+    for (const sd of sds) {
+      const v2 = checkVal(sd.SimpleData);
+      if (v2 !== null && v2 >= len2D * 0.5) return v2;
+    }
+  }
+  const m = (pmName || '').match(/(?:^|[^0-9])(\d+(?:\.\d+)?)\s*m\b/i);
+  if (m) {
+    const val = parseFloat(m[1]);
+    if (Number.isFinite(val) && val > 0 && val >= len2D * 0.5) {
+      return val;
+    }
+  }
+  return null;
 }
 
 function isPoleFolder(name) {
@@ -183,7 +262,7 @@ function isIgnoredCableFolder(name) {
 }
 
 /**
- * Parse a KMZ/KML file specifically extracting OLTs, FDTs, and active cable LineStrings.
+ * Parse a KMZ/KML file specifically extracting OLTs, FDTs, Slacks, Joint Closures, and active cable LineStrings.
  * Handles nested <Document> elements (e.g. merged Google Earth KML/KMZ files).
  */
 async function parseNetworkFile(buffer, filename = 'input.kmz') {
@@ -221,6 +300,8 @@ async function parseNetworkFile(buffer, filename = 'input.kmz') {
     olts: [],
     fdts: [],
     poles: [],
+    slacks: [],
+    jointClosures: [],
     cables: [],
     folderNames: new Set(),
     samplePointNames: [],
@@ -248,6 +329,7 @@ async function parseNetworkFile(buffer, filename = 'input.kmz') {
 
     const insideIgnoredCable = curPath.some((p) => isIgnoredCableFolder(p));
     const insideIgnoredPoint = curPath.some((p) => isIgnoredPointFolder(p));
+    const insideBoundaryOrHp = curPath.some((p) => isBoundaryOrHpFolder(p));
     const parentFolderName = curPath.length >= 2 ? curPath[curPath.length - 2] : '';
     const inOltContext =
       isOltFolder(fName) ||
@@ -276,6 +358,8 @@ async function parseNetworkFile(buffer, filename = 'input.kmz') {
         }
         const looksLikeOlt = isOltPlacemarkName(pmName);
         const looksLikeFdt = isFdtPlacemarkName(pmName);
+        const looksLikeSlack = isSlackFolderOrName(pmName) || isSlackFolderOrName(fName);
+        const looksLikeJc = isJointClosureFolderOrName(pmName) || isJointClosureFolderOrName(fName);
 
         if (looksLikeOlt || (inOltContext && !looksLikeFdt && !inFdtContext)) {
           if (!insideIgnoredPoint || inOltContext) {
@@ -297,6 +381,21 @@ async function parseNetworkFile(buffer, filename = 'input.kmz') {
               coord: pointCoord,
             });
           }
+        } else if (!insideBoundaryOrHp && looksLikeSlack) {
+          state.slacks.push({
+            name: pmName || fName || 'Slack',
+            folder: fName || 'ROOT',
+            sourceFile: filename,
+            spareMeters: extractSlackSpareMeters(pmName, pm),
+            coord: pointCoord,
+          });
+        } else if (!insideBoundaryOrHp && looksLikeJc) {
+          state.jointClosures.push({
+            name: pmName || fName || 'JC',
+            folder: fName || 'ROOT',
+            sourceFile: filename,
+            coord: pointCoord,
+          });
         } else if (isPoleFolder(fName) && pmName) {
           state.poles.push({
             name: pmName,
@@ -311,6 +410,7 @@ async function parseNetworkFile(buffer, filename = 'input.kmz') {
         for (const linePts of lines) {
           const len2D = lineLengthMeters(linePts);
           if (len2D <= 0.05) continue;
+          const nominalLengthMeters = extractCableNominalLength(pmName, pm, len2D);
           state.cables.push({
             name: pmName || fName || 'CABLE',
             folder: fName || 'ROOT',
@@ -318,6 +418,7 @@ async function parseNetworkFile(buffer, filename = 'input.kmz') {
             clusterName: state.clusterName,
             pts: linePts,
             length2D: Math.round(len2D * 10) / 10,
+            nominalLengthMeters,
           });
         }
       }
@@ -738,15 +839,33 @@ function buildMapIntersections(intersections, maxCount = 400) {
   return out;
 }
 
-function buildMapCables(allCables) {
-  const maxPtsPerCable = allCables.length > 250 ? 80 : 160;
-  return allCables.map((c) => ({
-    idx: c.idx,
-    name: c.name,
-    sourceFile: c.sourceFile,
-    length2D: c.length2D,
-    coords: simplifyCoordsForMap(c.pts, maxPtsPerCable),
-  }));
+function round1(n) {
+  return Math.round(n * 10) / 10;
+}
+
+function round2(n) {
+  return Math.round(n * 100) / 100;
+}
+
+function buildMapCables(allCables, cableEnrichedMap = null) {
+  const maxPtsPerCable = allCables.length > 250 ? 220 : 600;
+  return allCables.map((c) => {
+    const enr = cableEnrichedMap ? cableEnrichedMap.get(c.idx) : null;
+    return {
+      idx: c.idx,
+      name: c.name,
+      sourceFile: c.sourceFile,
+      length2D: c.length2D,
+      nominalLengthMeters: c.nominalLengthMeters ?? null,
+      geoLengthM: enr ? enr.geoLengthM : c.length2D,
+      slackSpareM: enr ? enr.slackSpareM : 0,
+      extraSpareM: enr ? enr.extraSpareM : 0,
+      opticalLengthM: enr ? enr.opticalLengthM : c.length2D,
+      slacks: enr ? enr.slacks : [],
+      jointClosures: enr ? enr.jointClosures : [],
+      coords: simplifyCoordsForMap(c.pts, maxPtsPerCable),
+    };
+  });
 }
 
 const ROUTE_COLORS = [
@@ -909,6 +1028,8 @@ async function calculateOltToFdt(files, options = {}) {
 
   let allOlts = [];
   let allFdts = [];
+  let allSlacks = [];
+  let allJointClosures = [];
   const allPoles = [];
   const allCables = [];
   const fileSummaries = [];
@@ -917,6 +1038,8 @@ async function calculateOltToFdt(files, options = {}) {
     const parsed = await parseNetworkFile(f.buffer, f.originalname);
     allOlts.push(...parsed.olts);
     allFdts.push(...parsed.fdts);
+    allSlacks.push(...parsed.slacks);
+    allJointClosures.push(...parsed.jointClosures);
     if (allPoles.length < 12000) {
       for (const p of parsed.poles) {
         if (allPoles.length >= 12000) break;
@@ -944,6 +1067,8 @@ async function calculateOltToFdt(files, options = {}) {
 
   allOlts = deduplicatePoints(allOlts);
   allFdts = deduplicatePoints(allFdts);
+  allSlacks = deduplicatePoints(allSlacks, 3.0);
+  allJointClosures = deduplicatePoints(allJointClosures, 3.0);
 
   const reasons = [];
 
@@ -1022,6 +1147,8 @@ async function calculateOltToFdt(files, options = {}) {
         })),
         intersections: [],
         poles: allPoles,
+        slacks: [],
+        jointClosures: [],
       },
       csvBuffer: buildCsvBuffer([]),
       kmzBuffer: null,
@@ -1212,6 +1339,115 @@ async function calculateOltToFdt(files, options = {}) {
     compCables.push(members);
   }
 
+  // Precompute per-cable full geo length and unlocated spare (FTTHMap FiberRouteAnalyzer logic)
+  const locatedSlackPerCable = new Float64Array(allCables.length);
+  for (const slack of allSlacks) {
+    let bestCabIdx = -1;
+    let bestDist = Infinity;
+    for (const cab of allCables) {
+      const pr = pointToLineProj(slack.coord, cab.pts);
+      if (pr.dist <= MAX_COMPONENT_MATCH_DISTANCE_M && pr.dist < bestDist) {
+        bestDist = pr.dist;
+        bestCabIdx = cab.idx;
+      }
+    }
+    if (bestCabIdx !== -1) {
+      locatedSlackPerCable[bestCabIdx] += slack.spareMeters;
+    }
+  }
+
+  const cableStats = allCables.map((cab) => {
+    const totalGeoLengthM = cab.chainages[cab.chainages.length - 1] || 0;
+    let unlocatedSpareM = 0;
+    if (cab.nominalLengthMeters != null && cab.nominalLengthMeters > 0) {
+      unlocatedSpareM = Math.max(
+        0,
+        cab.nominalLengthMeters - totalGeoLengthM - locatedSlackPerCable[cab.idx]
+      );
+      if (unlocatedSpareM <= 1.0) unlocatedSpareM = 0;
+    }
+    return { totalGeoLengthM, unlocatedSpareM };
+  });
+
+  function matchComponentToSegments(coord, segments) {
+    let bestMatch = null;
+    for (let segIdx = 0; segIdx < segments.length; segIdx++) {
+      const seg = segments[segIdx];
+      if (!seg.pts || seg.pts.length < 2) continue;
+      const projKept = pointToLineProj(coord, seg.pts);
+      const projFull = pointToLineProj(coord, allCables[seg.cabIdx].pts);
+      if (
+        projKept.dist <= MAX_COMPONENT_MATCH_DISTANCE_M &&
+        projKept.dist - projFull.dist <= 10.0
+      ) {
+        if (!bestMatch || projKept.dist < bestMatch.dist) {
+          bestMatch = {
+            segmentIndex: segIdx,
+            dist: projKept.dist,
+            offsetM: projKept.chainage,
+          };
+        }
+      }
+    }
+    return bestMatch;
+  }
+
+  function enrichSegmentsWithSparesAndComponents(rawSegments) {
+    const segmentSlacks = rawSegments.map(() => []);
+    const segmentJointClosures = rawSegments.map(() => []);
+
+    for (const slack of allSlacks) {
+      const best = matchComponentToSegments(slack.coord, rawSegments);
+      if (best) {
+        segmentSlacks[best.segmentIndex].push({
+          name: slack.name || 'Slack',
+          lat: round6(slack.coord.lat),
+          lon: round6(slack.coord.lon),
+          spareMeters: slack.spareMeters,
+          geoOffsetM: round2(best.offsetM),
+        });
+      }
+    }
+
+    for (const jc of allJointClosures) {
+      const best = matchComponentToSegments(jc.coord, rawSegments);
+      if (best) {
+        segmentJointClosures[best.segmentIndex].push({
+          name: jc.name || 'JC',
+          lat: round6(jc.coord.lat),
+          lon: round6(jc.coord.lon),
+          geoOffsetM: round2(best.offsetM),
+        });
+      }
+    }
+
+    return rawSegments.map((seg, segIdx) => {
+      const slacks = segmentSlacks[segIdx].sort((a, b) => a.geoOffsetM - b.geoOffsetM);
+      const jointClosures = segmentJointClosures[segIdx].sort((a, b) => a.geoOffsetM - b.geoOffsetM);
+      const stats = cableStats[seg.cabIdx];
+      const extraSpareM =
+        stats && stats.totalGeoLengthM > 0
+          ? stats.unlocatedSpareM * (seg.geoLengthM / stats.totalGeoLengthM)
+          : 0.0;
+      const slackSpareM = slacks.reduce((sum, s) => sum + s.spareMeters, 0);
+      const opticalLengthM = seg.geoLengthM + slackSpareM + extraSpareM;
+
+      return {
+        cabIdx: seg.cabIdx,
+        cableName: seg.cableName,
+        sourceFile: seg.sourceFile,
+        geoLengthM: round1(seg.geoLengthM),
+        slackSpareM: round1(slackSpareM),
+        extraSpareM: round1(extraSpareM),
+        opticalLengthM: round1(opticalLengthM),
+        gapBeforeM: round1(seg.gapBeforeM),
+        slacks,
+        jointClosures,
+        points: simplifyCoordsForMap(seg.pts, 1200),
+      };
+    });
+  }
+
   // 5. Evaluate every FDT against all OLTs, picking shortest connected route
   const results = [];
 
@@ -1256,6 +1492,7 @@ async function calculateOltToFdt(files, options = {}) {
       edgeChain.reverse();
 
       const cableSteps = [];
+      const rawSegments = [];
       const pathCoords = [];
       let junctionCount = 0;
 
@@ -1266,6 +1503,8 @@ async function calculateOltToFdt(files, options = {}) {
         }
         const cab = allCables[edge.cabIdx];
         const segPts = slicePolyline(cab.pts, cab.chainages, edge.chFrom, edge.chTo);
+        const segPtsForMerged = [...segPts];
+
         if (pathCoords.length > 0 && segPts.length > 0) {
           const prevPt = pathCoords[pathCoords.length - 1];
           if (distMeters(prevPt, segPts[0]) < 0.2) {
@@ -1285,7 +1524,55 @@ async function calculateOltToFdt(files, options = {}) {
             meters: edge.weight,
           });
         }
+
+        const lastRawSeg = rawSegments[rawSegments.length - 1];
+        if (
+          lastRawSeg &&
+          lastRawSeg.cabIdx === edge.cabIdx &&
+          lastRawSeg.pts.length > 0 &&
+          segPtsForMerged.length > 0 &&
+          distMeters(lastRawSeg.pts[lastRawSeg.pts.length - 1], segPtsForMerged[0]) <= 1.0
+        ) {
+          lastRawSeg.pts.push(...segPtsForMerged.slice(1));
+          lastRawSeg.geoLengthM = lineLengthMeters(lastRawSeg.pts);
+        } else if (segPtsForMerged.length >= 2 && edge.weight > 0) {
+          rawSegments.push({
+            cabIdx: edge.cabIdx,
+            cableName: cab.name,
+            sourceFile: cab.sourceFile,
+            pts: segPtsForMerged,
+            geoLengthM: lineLengthMeters(segPtsForMerged),
+            gapBeforeM: 0,
+          });
+        }
       }
+
+      for (let sIdx = 0; sIdx < rawSegments.length; sIdx++) {
+        const refPt =
+          sIdx === 0
+            ? olt.coord
+            : rawSegments[sIdx - 1].pts[rawSegments[sIdx - 1].pts.length - 1];
+        rawSegments[sIdx].gapBeforeM = distMeters(refPt, rawSegments[sIdx].pts[0]);
+      }
+
+      const enrichedSegments = enrichSegmentsWithSparesAndComponents(rawSegments);
+      const endpointGapM =
+        enrichedSegments.length > 0 ? enrichedSegments[0].gapBeforeM : oltSnapMeters;
+      const lastRaw = rawSegments[rawSegments.length - 1];
+      const targetGapM =
+        lastRaw && lastRaw.pts.length > 0
+          ? round1(distMeters(lastRaw.pts[lastRaw.pts.length - 1], fdt.coord))
+          : fdtSnapMeters;
+      const maxConnectionGapM =
+        enrichedSegments.length > 1
+          ? Math.max(...enrichedSegments.slice(1).map((s) => s.gapBeforeM))
+          : 0;
+      const slackCount = enrichedSegments.reduce((sum, s) => sum + s.slacks.length, 0);
+      const slackSpareM = round1(enrichedSegments.reduce((sum, s) => sum + s.slackSpareM, 0));
+      const extraSpareM = round1(enrichedSegments.reduce((sum, s) => sum + s.extraSpareM, 0));
+      const totalOpticalLengthM = round1(
+        enrichedSegments.reduce((sum, s) => sum + s.opticalLengthM, 0)
+      );
 
       const routeSummary =
         cableSteps.length > 0
@@ -1305,6 +1592,13 @@ async function calculateOltToFdt(files, options = {}) {
         connected: true,
         distanceMeters: distRounded,
         distanceKm: Math.round((distRounded / 1000) * 1000) / 1000,
+        opticalLengthMeters: totalOpticalLengthM,
+        slackCount,
+        slackSpareM,
+        extraSpareM,
+        endpointGapM: round1(endpointGapM),
+        targetGapM,
+        maxConnectionGapM: round1(maxConnectionGapM),
         junctionCount,
         oltSnapMeters,
         fdtSnapMeters,
@@ -1313,6 +1607,7 @@ async function calculateOltToFdt(files, options = {}) {
           sourceFile: s.sourceFile,
           meters: Math.round(s.meters * 10) / 10,
         })),
+        segments: enrichedSegments,
         routeSummary,
         pathCoords,
         reason: '',
@@ -1454,6 +1749,25 @@ async function calculateOltToFdt(files, options = {}) {
 
   const mapIntersections = buildMapIntersections(intersections, 400);
 
+  // Enrich each individual cable for single-cable SOR comparison mode
+  const cableEnrichedMap = new Map();
+  for (const cab of allCables) {
+    const geoLen = cab.chainages[cab.chainages.length - 1] || cab.length2D;
+    const enriched = enrichSegmentsWithSparesAndComponents([
+      {
+        cabIdx: cab.idx,
+        cableName: cab.name,
+        sourceFile: cab.sourceFile,
+        pts: cab.pts,
+        geoLengthM: geoLen,
+        gapBeforeM: 0,
+      },
+    ]);
+    if (enriched.length > 0) {
+      cableEnrichedMap.set(cab.idx, enriched[0]);
+    }
+  }
+
   return {
     ok,
     error: errorHeadline,
@@ -1465,6 +1779,8 @@ async function calculateOltToFdt(files, options = {}) {
       connectedCount: connectedResults.length,
       disconnectedCount: disconnectedResults.length,
       cableCount: allCables.length,
+      slackCount: allSlacks.length,
+      jointClosureCount: allJointClosures.length,
       intersectionCount: intersections.length,
       crossFileIntersectionCount,
       intersectionTolerance,
@@ -1491,7 +1807,7 @@ async function calculateOltToFdt(files, options = {}) {
       routeCoords: simplifyCoordsForMap(pathCoords, 220),
     })),
     mapData: {
-      cables: buildMapCables(allCables),
+      cables: buildMapCables(allCables, cableEnrichedMap),
       olts: allOlts.map((o) => ({
         name: o.name,
         sourceFile: o.sourceFile,
@@ -1500,10 +1816,117 @@ async function calculateOltToFdt(files, options = {}) {
       })),
       intersections: mapIntersections,
       poles: allPoles,
+      slacks: allSlacks.slice(0, 4000).map((s) => ({
+        name: s.name,
+        sourceFile: s.sourceFile,
+        spareMeters: s.spareMeters,
+        lat: round6(s.coord.lat),
+        lon: round6(s.coord.lon),
+      })),
+      jointClosures: allJointClosures.slice(0, 4000).map((jc) => ({
+        name: jc.name,
+        sourceFile: jc.sourceFile,
+        lat: round6(jc.coord.lat),
+        lon: round6(jc.coord.lon),
+      })),
     },
     csvBuffer,
     kmzBuffer,
   };
 }
 
-module.exports = { calculateOltToFdt };
+function pointOnLatLonPolyline(points, distance) {
+  if (!points || points.length === 0) return null;
+  if (distance <= 0) return { lat: points[0][0], lon: points[0][1] };
+  let rem = distance;
+  for (let i = 1; i < points.length; i++) {
+    const a = { lat: points[i - 1][0], lon: points[i - 1][1] };
+    const b = { lat: points[i][0], lon: points[i][1] };
+    const segLen = distMeters(a, b);
+    if (rem <= segLen) {
+      const fraction = segLen <= 0 ? 0 : rem / segLen;
+      return {
+        lat: a.lat + (b.lat - a.lat) * fraction,
+        lon: a.lon + (b.lon - a.lon) * fraction,
+      };
+    }
+    rem -= segLen;
+  }
+  const last = points[points.length - 1];
+  return { lat: last[0], lon: last[1] };
+}
+
+/**
+ * Exact port of FTTHMap FiberRouteAnalyzer::locateOpticalDistance.
+ */
+function locateOpticalDistance(segments, opticalDistance) {
+  if (!Array.isArray(segments) || segments.length === 0 || opticalDistance < 0) {
+    return null;
+  }
+  let remaining = opticalDistance;
+
+  for (let segIdx = 0; segIdx < segments.length; segIdx++) {
+    const segment = segments[segIdx];
+    const opticalLength = segment.opticalLengthM || 0;
+
+    if (remaining > opticalLength) {
+      remaining -= opticalLength;
+      continue;
+    }
+
+    const geoLength = segment.geoLengthM || 0;
+    const extraSpare = segment.extraSpareM || 0;
+    const stretchFactor = geoLength > 0 ? (geoLength + extraSpare) / geoLength : 1.0;
+
+    let prevGeoOffset = 0.0;
+    for (const slack of segment.slacks || []) {
+      const slackOffset = slack.geoOffsetM || 0;
+      const spanOptical = Math.max(0.0, (slackOffset - prevGeoOffset) * stretchFactor);
+
+      if (remaining <= spanOptical) {
+        const geoDist = prevGeoOffset + (stretchFactor > 0 ? remaining / stretchFactor : 0.0);
+        return {
+          point: pointOnLatLonPolyline(segment.points, geoDist),
+          cableName: segment.cableName,
+          sourceFile: segment.sourceFile,
+          segmentIndex: segIdx,
+          geoDistInSegment: geoDist,
+          matchedSlack: null,
+        };
+      }
+
+      remaining -= spanOptical;
+
+      if (remaining <= (slack.spareMeters || 0)) {
+        return {
+          point: pointOnLatLonPolyline(segment.points, slackOffset),
+          cableName: segment.cableName,
+          sourceFile: segment.sourceFile,
+          segmentIndex: segIdx,
+          geoDistInSegment: slackOffset,
+          matchedSlack: slack.name,
+        };
+      }
+
+      remaining -= slack.spareMeters || 0;
+      prevGeoOffset = slackOffset;
+    }
+
+    const geoDist = Math.min(
+      geoLength,
+      prevGeoOffset + (stretchFactor > 0 ? remaining / stretchFactor : 0.0)
+    );
+    return {
+      point: pointOnLatLonPolyline(segment.points, geoDist),
+      cableName: segment.cableName,
+      sourceFile: segment.sourceFile,
+      segmentIndex: segIdx,
+      geoDistInSegment: geoDist,
+      matchedSlack: null,
+    };
+  }
+
+  return null;
+}
+
+module.exports = { calculateOltToFdt, locateOpticalDistance };
