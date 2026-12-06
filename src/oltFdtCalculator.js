@@ -1929,4 +1929,10 @@ function locateOpticalDistance(segments, opticalDistance) {
   return null;
 }
 
-module.exports = { calculateOltToFdt, locateOpticalDistance };
+module.exports = {
+  calculateOltToFdt,
+  locateOpticalDistance,
+  parseNetworkFile,
+  deduplicatePoints,
+  segmentToSegmentClosest,
+};

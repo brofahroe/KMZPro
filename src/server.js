@@ -540,6 +540,29 @@ app.post('/api/otdr-parse', upload.single('sorFile'), async (req, res) => {
   }
 });
 
+app.post('/api/faultcheck-load-kmz', upload.array('kmzFiles', 500), async (req, res) => {
+  try {
+    if (!req.files || req.files.length === 0) {
+      return res.status(400).json({ error: 'Pilih minimal 1 file KMZ/KML.' });
+    }
+    const { loadFaultCheckNetwork } = require('./faultCheckAnalyzer');
+    const network = await loadFaultCheckNetwork(req.files);
+    res.json(network);
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Gagal membaca data KMZ/KML untuk FaultCheck.' });
+  }
+});
+
+app.post('/api/faultcheck-analyze', express.json({ limit: '12mb' }), async (req, res) => {
+  try {
+    const { analyzeFaultCheck } = require('./faultCheckAnalyzer');
+    const result = analyzeFaultCheck(req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Gagal menganalisis rute FaultCheck.' });
+  }
+});
+
 app.use((err, req, res, next) => {
   const message =
     err?.code === 'LIMIT_UNEXPECTED_FILE' || err?.code === 'LIMIT_FILE_COUNT'
