@@ -130,7 +130,96 @@ function chainSequentially(candidates, origin) {
   return segments;
 }
 
-function splitCandidatesAtJunctionsAndTarget(candidates, origin, target) {
+function computePolylineMeta(pts) {
+  const chainages = [0];
+  let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    if (p.lat < minLat) minLat = p.lat;
+    if (p.lat > maxLat) maxLat = p.lat;
+    if (p.lon < minLon) minLon = p.lon;
+    if (p.lon > maxLon) maxLon = p.lon;
+    if (i > 0) {
+      chainages.push(chainages[i - 1] + distMeters(pts[i - 1], p));
+    }
+  }
+  return { chainages, bbox: { minLat, maxLat, minLon, maxLon } };
+}
+
+function findClusteredCandidateCrossings(ptsA, metaA, ptsB, metaB, maxDistM = CONNECTION_GAP_THRESHOLD_M) {
+  const latMid = ((metaA.bbox.minLat + metaA.bbox.maxLat) / 2) * (Math.PI / 180);
+  const marginLat = (maxDistM + 5) / 111132.92;
+  const marginLon = (maxDistM + 5) / Math.max(1000, 111412.84 * Math.cos(latMid));
+
+  if (
+    metaA.bbox.minLat - marginLat > metaB.bbox.maxLat ||
+    metaA.bbox.maxLat + marginLat < metaB.bbox.minLat ||
+    metaA.bbox.minLon - marginLon > metaB.bbox.maxLon ||
+    metaA.bbox.maxLon + marginLon < metaB.bbox.minLon
+  ) {
+    return [];
+  }
+
+  const raw = [];
+  for (let a = 0; a < ptsA.length - 1; a++) {
+    const a0 = ptsA[a];
+    const a1 = ptsA[a + 1];
+    const aMinLat = Math.min(a0.lat, a1.lat);
+    const aMaxLat = Math.max(a0.lat, a1.lat);
+    const aMinLon = Math.min(a0.lon, a1.lon);
+    const aMaxLon = Math.max(a0.lon, a1.lon);
+    if (
+      aMinLat - marginLat > metaB.bbox.maxLat ||
+      aMaxLat + marginLat < metaB.bbox.minLat ||
+      aMinLon - marginLon > metaB.bbox.maxLon ||
+      aMaxLon + marginLon < metaB.bbox.minLon
+    ) {
+      continue;
+    }
+    const segLenA = metaA.chainages[a + 1] - metaA.chainages[a];
+    for (let b = 0; b < ptsB.length - 1; b++) {
+      const b0 = ptsB[b];
+      const b1 = ptsB[b + 1];
+      if (
+        aMinLat - marginLat > Math.max(b0.lat, b1.lat) ||
+        aMaxLat + marginLat < Math.min(b0.lat, b1.lat) ||
+        aMinLon - marginLon > Math.max(b0.lon, b1.lon) ||
+        aMaxLon + marginLon < Math.min(b0.lon, b1.lon)
+      ) {
+        continue;
+      }
+      const res = segmentToSegmentClosest(a0, a1, b0, b1);
+      if (res.dist <= maxDistM) {
+        const segLenB = metaB.chainages[b + 1] - metaB.chainages[b];
+        raw.push({
+          chA: metaA.chainages[a] + res.u * segLenA,
+          chB: metaB.chainages[b] + res.v * segLenB,
+          dist: res.dist,
+          exactCross: res.exactCross,
+          ptA: { lat: a0.lat + (a1.lat - a0.lat) * res.u, lon: a0.lon + (a1.lon - a0.lon) * res.u },
+          ptB: { lat: b0.lat + (b1.lat - b0.lat) * res.v, lon: b0.lon + (b1.lon - b0.lon) * res.v },
+        });
+      }
+    }
+  }
+
+  if (raw.length === 0) return [];
+  raw.sort((x, y) => {
+    if (x.exactCross !== y.exactCross) return x.exactCross ? -1 : 1;
+    return x.dist - y.dist;
+  });
+
+  const clustered = [];
+  for (const c of raw) {
+    const near = clustered.find(
+      (k) => Math.abs(k.chA - c.chA) <= 80.0 && Math.abs(k.chB - c.chB) <= 80.0
+    );
+    if (!near) clustered.push(c);
+  }
+  return clustered;
+}
+
+function splitCandidatesAtJunctionsAndTarget(candidates, origin, target, allJointClosures = []) {
   const junctionPoints = [origin, target];
 
   for (const candidate of candidates) {
@@ -138,25 +227,33 @@ function splitCandidatesAtJunctionsAndTarget(candidates, origin, target) {
     junctionPoints.push(pts[0], pts[pts.length - 1]);
   }
 
-  // Also include mid-line cable-to-cable crossings so X/T crossings between selected KMZ cables split cleanly
+  // Clustered mid-line crossings between selected cables (handles X/T intersections without exploding parallel segments)
+  const metas = candidates.map((c) => computePolylineMeta(c.points));
   for (let i = 0; i < candidates.length; i++) {
-    const ptsA = candidates[i].points;
     for (let j = i + 1; j < candidates.length; j++) {
-      const ptsB = candidates[j].points;
-      for (let a = 0; a < ptsA.length - 1; a++) {
-        for (let b = 0; b < ptsB.length - 1; b++) {
-          const res = segmentToSegmentClosest(ptsA[a], ptsA[a + 1], ptsB[b], ptsB[b + 1]);
-          if (res.dist <= MAX_TAP_SNAP_DISTANCE_M) {
-            const ptA = {
-              lat: ptsA[a].lat + (ptsA[a + 1].lat - ptsA[a].lat) * res.u,
-              lon: ptsA[a].lon + (ptsA[a + 1].lon - ptsA[a].lon) * res.u,
-            };
-            const ptB = {
-              lat: ptsB[b].lat + (ptsB[b + 1].lat - ptsB[b].lat) * res.v,
-              lon: ptsB[b].lon + (ptsB[b + 1].lon - ptsB[b].lon) * res.v,
-            };
-            junctionPoints.push(ptA, ptB);
-          }
+      const contacts = findClusteredCandidateCrossings(
+        candidates[i].points,
+        metas[i],
+        candidates[j].points,
+        metas[j],
+        CONNECTION_GAP_THRESHOLD_M
+      );
+      for (const ct of contacts) {
+        junctionPoints.push(ct.ptA, ct.ptB);
+      }
+    }
+  }
+
+  // Joint Closure (JC) points shared by >= 2 selected cables also act as turn/split junctions
+  for (const jc of allJointClosures) {
+    if (!jc.coord) continue;
+    let touchCount = 0;
+    for (const candidate of candidates) {
+      if (pointToLineProj(jc.coord, candidate.points).dist <= MAX_TAP_SNAP_DISTANCE_M) {
+        touchCount += 1;
+        if (touchCount >= 2) {
+          junctionPoints.push(jc.coord);
+          break;
         }
       }
     }
@@ -210,8 +307,8 @@ function splitCandidatesAtJunctionsAndTarget(candidates, origin, target) {
   return subSegments;
 }
 
-function solveRouteToTarget(candidates, origin, target) {
-  const subSegments = splitCandidatesAtJunctionsAndTarget(candidates, origin, target);
+function solveRouteToTarget(candidates, origin, target, allJointClosures = []) {
+  const subSegments = splitCandidatesAtJunctionsAndTarget(candidates, origin, target, allJointClosures);
   const count = subSegments.length;
   if (count === 0) return [];
 
@@ -482,7 +579,7 @@ function buildSegments(candidates, origin, target = null, allSlacks = [], allJoi
   if (!candidates || candidates.length === 0) return [];
   const ordered =
     target !== null
-      ? solveRouteToTarget(candidates, origin, target)
+      ? solveRouteToTarget(candidates, origin, target, allJointClosures)
       : chainSequentially(candidates, origin);
   return enrichSegmentsWithSparesAndComponents(ordered, allSlacks, allJointClosures);
 }

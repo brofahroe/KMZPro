@@ -6111,9 +6111,9 @@
       const hasSelections =
         fcNetworkData &&
         fcSelectedCableOrder.some((cid) => (fcPathChoices[cid] || []).length > 0) &&
-        fcEndpointId.value &&
-        fcSorData;
+        fcEndpointId.value;
       btnFcAnalyze.disabled = !hasSelections;
+      btnFcAnalyze.textContent = fcSorData ? '🔍 Analisis Fault OTDR' : '🗺️ Cek Rute ke FDT (Tanpa .SOR)';
     }
 
     function populateFcDeviceSelect(selectEl, type, selectedId, placeholder) {
@@ -6875,7 +6875,7 @@
     }
 
     async function runFaultCheckAnalysis() {
-      if (!fcNetworkData || !fcSorData) return;
+      if (!fcNetworkData) return;
       const selections = fcSelectedCableOrder
         .map((cid) => ({ cableId: cid, pathIndices: fcPathChoices[cid] || [] }))
         .filter((s) => s.pathIndices.length > 0);
@@ -6904,7 +6904,7 @@
             endpointId: fcEndpointId.value,
             targetType: fcTargetType.value,
             targetId: fcTargetId.value || null,
-            sorData: fcSorData,
+            sorData: fcSorData || { events: [] },
             launchOffset,
             timeMode,
           }),
@@ -6926,7 +6926,6 @@
       } catch (err) {
         showAlert(err.message, 'error');
       } finally {
-        btnFcAnalyze.textContent = '🔍 Analisis Fault OTDR';
         updateFcAnalyzeButtonState();
       }
     }
@@ -6934,16 +6933,18 @@
     function renderFcAnalysisResult(launchOffset, timeMode) {
       if (!fcAnalysisData) return;
       const a = fcAnalysisData;
+      const hasSor = Boolean(fcSorData);
       const info = fcSorData?.info || {};
 
       fcResultArea.classList.remove('hidden');
-      btnFcExportCsv.disabled = false;
+      btnFcExportCsv.disabled = !hasSor || a.events.length === 0;
       btnFcReset.classList.remove('hidden');
 
-      const eofRaw =
-        timeMode === 'oneway'
+      const eofRaw = hasSor
+        ? timeMode === 'oneway'
           ? info.fiberLengthMetersOneWay ?? (info.fiberLengthMeters || 0) * 2
-          : info.fiberLengthMeters || 0;
+          : info.fiberLengthMeters || 0
+        : 0;
       const eofNet = Math.max(0, eofRaw - launchOffset);
       const diffMeters = eofNet - a.totalCableLengthM;
 
@@ -6973,7 +6974,9 @@
         {
           label: 'Total Panjang Optik',
           value: `${a.totalCableLengthM.toFixed(1)} m`,
-          sub: `EOF OTDR: ${eofRaw.toFixed(1)} m (selisih ${diffMeters >= 0 ? '+' : ''}${diffMeters.toFixed(1)} m)`,
+          sub: hasSor
+            ? `EOF OTDR: ${eofRaw.toFixed(1)} m (selisih ${diffMeters >= 0 ? '+' : ''}${diffMeters.toFixed(1)} m)`
+            : 'Unggah .SOR untuk bandingkan EOF',
         },
       ];
       fcKpiGrid.innerHTML = kpis
@@ -7024,13 +7027,19 @@
 
       const modeLabel =
         timeMode === 'roundtrip' ? 'Round-Trip ÷ 2 (Logika FTTHMap)' : 'One-Way 1× (Standar Telcordia .SOR)';
-      fcScaleNote.innerHTML = `Mode <strong>${modeLabel}</strong> • n = <strong>${(info.groupIndex || 1.468).toFixed(5)}</strong> • Total <strong>${a.events.length}</strong> event • Jarak acuan ke awal path: <strong>${a.endpointGapM} m</strong>${
-        a.targetGapM !== null ? ` • Jarak akhir path ke tujuan: <strong>${a.targetGapM} m</strong>` : ''
-      }.`;
+      fcScaleNote.innerHTML = hasSor
+        ? `Mode <strong>${modeLabel}</strong> • n = <strong>${(info.groupIndex || 1.468).toFixed(5)}</strong> • Total <strong>${a.events.length}</strong> event • Jarak acuan ke awal path: <strong>${a.endpointGapM} m</strong>${
+            a.targetGapM !== null ? ` • Jarak akhir path ke tujuan: <strong>${a.targetGapM} m</strong>` : ''
+          }.`
+        : `Preview rute KMZ ke tujuan — Jarak acuan ke awal path: <strong>${a.endpointGapM} m</strong>${
+            a.targetGapM !== null ? ` • Jarak akhir path ke tujuan: <strong>${a.targetGapM} m</strong>` : ''
+          }. Unggah file <strong>.sor</strong> untuk memetakan titik event OTDR.`;
 
       fcEventTableBody.innerHTML =
         a.events.length === 0
-          ? '<tr><td colspan="9" style="text-align:center; color:var(--muted);">File .SOR ini tidak memiliki event.</td></tr>'
+          ? `<tr><td colspan="9" style="text-align:center; color:var(--muted);">${
+              hasSor ? 'File .SOR ini tidak memiliki event.' : 'Belum ada file .SOR yang diunggah — rute, Slack, dan JC sudah tampil di peta.'
+            }</td></tr>`
           : a.events
               .map((ev, idx) => {
                 const badgeCls =
