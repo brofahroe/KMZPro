@@ -3542,6 +3542,22 @@
     let oltFdtLastBounds = null;
     let canvasViewState = { minLon: 0, maxLon: 1, minLat: 0, maxLat: 1, scale: 1, offsetX: 0, offsetY: 0, initialized: false };
     let canvasDrag = null;
+    let fcNetworkData = null;
+    let fcSorData = null;
+    let fcAnalysisData = null;
+    let fcSelectedCableOrder = [];
+    let fcPathChoices = {};
+    let fcFocusedEventIdx = -1;
+    let fcLeafletMap = null;
+    let fcTileLayer = null;
+    let fcCanvasRenderer = null;
+    let fcAllCablesGroup = null;
+    let fcRoutesGroup = null;
+    let fcSparesGroup = null;
+    let fcMarkersGroup = null;
+    let fcEventMarkers = {};
+    let fcCanvasState = { cx: 0, cy: 0, lonScale: 1, scale: 1, initialized: false };
+    let fcCanvasDrag = null;
 
     function showAlert(msg, type = 'error') {
       alertBox.textContent = msg;
@@ -3867,17 +3883,6 @@
         });
       }
     });
-
-    const initialParams = new URLSearchParams(window.location.search);
-    const initialTab = initialParams.get('tab');
-    const initialView = initialParams.get('view');
-    if (initialTab && validTabs.has(initialTab)) {
-      activateTab(initialTab, { syncUrl: false });
-    }
-    if (initialView === 'guide') {
-      const activePanel = document.getElementById(`tab-${initialTab && validTabs.has(initialTab) ? initialTab : 'opname'}`);
-      setTabSubview(activePanel, 'guide', { syncUrl: false });
-    }
 
     // --- PWA Install Prompt, Offline Status & Service Worker ---
     const btnInstallPwa = document.getElementById('btnInstallPwa');
@@ -6022,24 +6027,6 @@
     const fcTraceCanvas = document.getElementById('fcTraceCanvas');
     const fcEventTableBody = document.getElementById('fcEventTableBody');
 
-    let fcNetworkData = null;
-    let fcSorData = null;
-    let fcAnalysisData = null;
-    let fcSelectedCableOrder = [];
-    let fcPathChoices = {};
-    let fcFocusedEventIdx = -1;
-
-    let fcLeafletMap = null;
-    let fcTileLayer = null;
-    let fcCanvasRenderer = null;
-    let fcAllCablesGroup = null;
-    let fcRoutesGroup = null;
-    let fcSparesGroup = null;
-    let fcMarkersGroup = null;
-    let fcEventMarkers = {};
-    let fcCanvasState = { cx: 0, cy: 0, lonScale: 1, scale: 1, initialized: false };
-    let fcCanvasDrag = null;
-
     function haversineMetersClient(lat1, lon1, lat2, lon2) {
       const R = 6371000;
       const toRad = Math.PI / 180;
@@ -7249,6 +7236,17 @@
         link.remove();
         URL.revokeObjectURL(url);
       });
+    }
+
+    const initialParams = new URLSearchParams(window.location.search);
+    const initialTab = initialParams.get('tab');
+    const initialView = initialParams.get('view');
+    if (initialTab && validTabs.has(initialTab)) {
+      activateTab(initialTab, { syncUrl: false });
+    }
+    if (initialView === 'guide') {
+      const activePanel = document.getElementById(`tab-${initialTab && validTabs.has(initialTab) ? initialTab : 'opname'}`);
+      setTabSubview(activePanel, 'guide', { syncUrl: false });
     }
   </script>
 </body>
