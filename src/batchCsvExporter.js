@@ -443,12 +443,15 @@ function computeFdtToFatDistances(kmz, filename, cableEntries) {
   }
 
   // Build final rows with geometric fallback if a line is totally disconnected from FDT
+  const FAT_CABLE_EXTRA_METERS = 20;
   const out = fatItemsAll.map((item) => {
     const { fatIdx, fat, cab, fdtObj } = item;
     const res = solvedByFatIdx.get(fatIdx);
     const fdtName = fdtObj?.name || cab?.fdtId || '-';
 
     if (res) {
+      const routeDist = Math.round(res.distanceMeters * 10) / 10;
+      const totalDist = Math.round((routeDist + FAT_CABLE_EXTRA_METERS) * 10) / 10;
       return {
         filename,
         clusterName: kmz.clusterTitle,
@@ -457,7 +460,9 @@ function computeFdtToFatDistances(kmz, filename, cableEntries) {
         line: cab?.segmentName || fat.line || '-',
         cableName: cab?.name || '-',
         cableType: cab?.cableType || '-',
-        distanceMeters: res.distanceMeters,
+        routeDistanceMeters: routeDist,
+        extraMeters: FAT_CABLE_EXTRA_METERS,
+        distanceMeters: totalDist,
         connected: true,
         fdtSnapMeters: res.fdtSnapMeters,
         fatSnapMeters: res.fatSnapMeters,
@@ -491,6 +496,8 @@ function computeFdtToFatDistances(kmz, filename, cableEntries) {
       fallbackDist = distMeters(fdtObj.coord, fat.coord);
     }
 
+    const routeDist = Math.round(fallbackDist * 10) / 10;
+    const totalDist = Math.round((routeDist + FAT_CABLE_EXTRA_METERS) * 10) / 10;
     return {
       filename,
       clusterName: kmz.clusterTitle,
@@ -499,7 +506,9 @@ function computeFdtToFatDistances(kmz, filename, cableEntries) {
       line: cab?.segmentName || fat.line || '-',
       cableName: cab?.name || '-',
       cableType: cab?.cableType || '-',
-      distanceMeters: Math.round(fallbackDist * 10) / 10,
+      routeDistanceMeters: routeDist,
+      extraMeters: FAT_CABLE_EXTRA_METERS,
+      distanceMeters: totalDist,
       connected: false,
       fdtSnapMeters: fdtSnap,
       fatSnapMeters: fatSnap,
@@ -678,7 +687,9 @@ async function processBatchKmzToCsv(files) {
     'SEGMENT / LINE',
     'NAMA KABEL',
     'JENIS KABEL',
-    'JARAK FDT KE FAT (m)',
+    'JARAK JALUR (m)',
+    'TAMBAHAN KABEL FAT (m)',
+    'JARAK FDT KE FAT +20m (m)',
     'STATUS',
     'RUTE KABEL',
     'SNAP FDT (m)',
@@ -696,6 +707,8 @@ async function processBatchKmzToCsv(files) {
         r.line,
         r.cableName,
         r.cableType,
+        r.routeDistanceMeters ?? r.distanceMeters,
+        r.extraMeters ?? 20,
         r.distanceMeters,
         r.connected ? 'TERHUBUNG' : 'ESTIMASI',
         r.routeSummary,

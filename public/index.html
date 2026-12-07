@@ -2680,8 +2680,8 @@
         <div class="card" style="margin-top:16px;">
           <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;">
             <div>
-              <div style="font-size:0.9rem; font-weight:600;">Jarak Kabel FDT &rarr; FAT (Sesuai Jalur Kabel)</div>
-              <div id="batchFatRowCounter" style="font-size:0.78rem; color:var(--muted, #94a3b8); margin-top:2px;">0 titik FAT</div>
+              <div style="font-size:0.9rem; font-weight:600;">Jarak Kabel FDT &rarr; FAT (Sesuai Jalur Kabel + 20m)</div>
+              <div id="batchFatRowCounter" style="font-size:0.78rem; color:var(--muted, #94a3b8); margin-top:2px;">0 titik FAT (sudah termasuk +20m per kabel FAT)</div>
             </div>
             <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
               <input id="batchFatSearch" type="text" placeholder="Cari FAT / Segment / Cluster..." style="padding:7px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.25); background:rgba(15,23,42,0.55); color:inherit; font-size:0.82rem; min-width:200px;" />
@@ -2702,7 +2702,8 @@
                   <th>SEGMENT / LINE</th>
                   <th>NAMA KABEL</th>
                   <th>JENIS KABEL</th>
-                  <th class="num">JARAK FDT &rarr; FAT (m)</th>
+                  <th class="num">JARAK JALUR (m)</th>
+                  <th class="num">TOTAL KABEL FAT (+20m)</th>
                   <th>STATUS / RUTE KABEL</th>
                 </tr>
               </thead>
@@ -4955,12 +4956,12 @@
       const connectedCount = filtered.filter((r) => r.connected).length;
       batchFatRowCounter.textContent =
         filtered.length === totalCount
-          ? `${totalCount} titik FAT (${connectedCount} terhubung jalur kabel)`
-          : `Menampilkan ${filtered.length} dari ${totalCount} titik FAT (${connectedCount} terhubung)`;
+          ? `${totalCount} titik FAT (${connectedCount} terhubung jalur kabel, semua +20m)`
+          : `Menampilkan ${filtered.length} dari ${totalCount} titik FAT (${connectedCount} terhubung, semua +20m)`;
 
       if (filtered.length === 0) {
         batchFatTableBody.innerHTML =
-          '<tr><td colspan="9" style="text-align:center; color:var(--muted, #94a3b8); padding:16px;">Tidak ada data jarak FDT ke FAT yang cocok.</td></tr>';
+          '<tr><td colspan="10" style="text-align:center; color:var(--muted, #94a3b8); padding:16px;">Tidak ada data jarak FDT ke FAT yang cocok.</td></tr>';
         return;
       }
 
@@ -4970,6 +4971,7 @@
             ? 'background:rgba(16,185,129,0.16); color:#34d399; border:1px solid rgba(16,185,129,0.35);'
             : 'background:rgba(245,158,11,0.16); color:#fbbf24; border:1px solid rgba(245,158,11,0.35);';
           const statusLabel = r.connected ? 'TERHUBUNG' : 'ESTIMASI';
+          const routeDist = Number(r.routeDistanceMeters ?? Math.max(0, (r.distanceMeters || 0) - 20)).toFixed(1);
           return `
           <tr>
             <td>${idx + 1}</td>
@@ -4979,6 +4981,7 @@
             <td><span class="pill-line">${escHtml(r.line)}</span></td>
             <td>${escHtml(r.cableName)}</td>
             <td>${escHtml(r.cableType)}</td>
+            <td class="num" style="color:var(--muted, #94a3b8);">${routeDist}</td>
             <td class="num"><strong>${Number(r.distanceMeters || 0).toFixed(1)}</strong></td>
             <td>
               <span style="display:inline-block; padding:2px 7px; border-radius:999px; font-size:0.7rem; font-weight:600; margin-right:6px; ${statusStyle}">${statusLabel}</span>
