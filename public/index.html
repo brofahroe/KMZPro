@@ -2676,6 +2676,40 @@
             </table>
           </div>
         </div>
+
+        <div class="card" style="margin-top:16px;">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;">
+            <div>
+              <div style="font-size:0.9rem; font-weight:600;">Jarak Kabel FDT &rarr; FAT (Sesuai Jalur Kabel)</div>
+              <div id="batchFatRowCounter" style="font-size:0.78rem; color:var(--muted, #94a3b8); margin-top:2px;">0 titik FAT</div>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+              <input id="batchFatSearch" type="text" placeholder="Cari FAT / Segment / Cluster..." style="padding:7px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.25); background:rgba(15,23,42,0.55); color:inherit; font-size:0.82rem; min-width:200px;" />
+              <select id="batchFatFdtFilter" style="padding:7px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.25); background:rgba(15,23,42,0.55); color:inherit; font-size:0.82rem;">
+                <option value="">Semua FDT</option>
+              </select>
+              <button id="btnBatchFatExport" class="btn-success" disabled>Download Jarak FDT &rarr; FAT (.csv)</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>NO</th>
+                  <th>NAMA CLUSTER</th>
+                  <th>FDT ID</th>
+                  <th>FAT ID</th>
+                  <th>SEGMENT / LINE</th>
+                  <th>NAMA KABEL</th>
+                  <th>JENIS KABEL</th>
+                  <th class="num">JARAK FDT &rarr; FAT (m)</th>
+                  <th>STATUS / RUTE KABEL</th>
+                </tr>
+              </thead>
+              <tbody id="batchFatTableBody"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
       </div>
 
@@ -4799,8 +4833,14 @@
     const batchResultSection = document.getElementById('batchResultSection');
     const batchKpiGrid = document.getElementById('batchKpiGrid');
     const batchTableBody = document.getElementById('batchTableBody');
+    const batchFatTableBody = document.getElementById('batchFatTableBody');
+    const batchFatSearch = document.getElementById('batchFatSearch');
+    const batchFatFdtFilter = document.getElementById('batchFatFdtFilter');
+    const batchFatRowCounter = document.getElementById('batchFatRowCounter');
+    const btnBatchFatExport = document.getElementById('btnBatchFatExport');
 
     let batchFiles = [];
+    let currentBatchFatRows = [];
 
     function setBatchFiles(fileList) {
       const arr = Array.from(fileList || []).filter((f) => /\.(kmz|kml)$/i.test(f.name));
@@ -4811,6 +4851,7 @@
       batchFileNames.textContent = `Terpilih ${arr.length} file: ${previewNames}${extra}`;
       btnBatchPreview.disabled = false;
       btnBatchExport.disabled = false;
+      btnBatchFatExport.disabled = false;
       hideAlert();
     }
 
@@ -4844,7 +4885,7 @@
         const res = await fetch('/api/batch-preview', { method: 'POST', body: buildBatchFormData() });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Gagal memproses batch KMZ');
-        renderBatchResult(data.clusterSummaries, data.rows);
+        renderBatchResult(data.clusterSummaries, data.rows, data.fatRows || []);
       } catch (err) {
         showAlert(err.message, 'error');
       } finally {
@@ -4853,13 +4894,13 @@
       }
     });
 
-    btnBatchExport.addEventListener('click', async () => {
+    async function downloadBatchCsv(endpoint, downloadFilename, buttonEl, idleLabel) {
       if (batchFiles.length === 0) return;
       hideAlert();
-      btnBatchExport.disabled = true;
-      btnBatchExport.textContent = 'Menyiapkan CSV...';
+      buttonEl.disabled = true;
+      buttonEl.textContent = 'Menyiapkan CSV...';
       try {
-        const res = await fetch('/api/batch-export', { method: 'POST', body: buildBatchFormData() });
+        const res = await fetch(endpoint, { method: 'POST', body: buildBatchFormData() });
         if (!res.ok) {
           const data = await res.json();
           throw new Error(data.error || 'Gagal mengekspor CSV');
@@ -4868,7 +4909,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'Summary_Batch_KMZ.csv';
+        a.download = downloadFilename;
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -4876,12 +4917,82 @@
       } catch (err) {
         showAlert(err.message, 'error');
       } finally {
-        btnBatchExport.disabled = false;
-        btnBatchExport.textContent = 'Download Summary (.csv)';
+        buttonEl.disabled = false;
+        buttonEl.textContent = idleLabel;
       }
+    }
+
+    btnBatchExport.addEventListener('click', () => {
+      downloadBatchCsv('/api/batch-export', 'Summary_Batch_KMZ.csv', btnBatchExport, 'Download Summary (.csv)');
     });
 
-    function renderBatchResult(clusters, rows) {
+    btnBatchFatExport.addEventListener('click', () => {
+      downloadBatchCsv('/api/batch-fat-export', 'Jarak_FDT_FAT.csv', btnBatchFatExport, 'Download Jarak FDT \u2192 FAT (.csv)');
+    });
+
+    function populateBatchFatFilter(fatRows) {
+      const prev = batchFatFdtFilter.value;
+      const fdts = Array.from(new Set(fatRows.map((r) => r.fdtId).filter(Boolean))).sort();
+      batchFatFdtFilter.innerHTML =
+        '<option value="">Semua FDT</option>' +
+        fdts.map((f) => `<option value="${escHtml(f)}">${escHtml(f)}</option>`).join('');
+      if (fdts.includes(prev)) {
+        batchFatFdtFilter.value = prev;
+      }
+    }
+
+    function renderBatchFatTable() {
+      const q = (batchFatSearch.value || '').trim().toLowerCase();
+      const fdtVal = batchFatFdtFilter.value || '';
+      const filtered = currentBatchFatRows.filter((r) => {
+        if (fdtVal && r.fdtId !== fdtVal) return false;
+        if (!q) return true;
+        const hay = `${r.clusterName} ${r.fdtId} ${r.fatId} ${r.line} ${r.cableName} ${r.routeSummary}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      const totalCount = currentBatchFatRows.length;
+      const connectedCount = filtered.filter((r) => r.connected).length;
+      batchFatRowCounter.textContent =
+        filtered.length === totalCount
+          ? `${totalCount} titik FAT (${connectedCount} terhubung jalur kabel)`
+          : `Menampilkan ${filtered.length} dari ${totalCount} titik FAT (${connectedCount} terhubung)`;
+
+      if (filtered.length === 0) {
+        batchFatTableBody.innerHTML =
+          '<tr><td colspan="9" style="text-align:center; color:var(--muted, #94a3b8); padding:16px;">Tidak ada data jarak FDT ke FAT yang cocok.</td></tr>';
+        return;
+      }
+
+      batchFatTableBody.innerHTML = filtered
+        .map((r, idx) => {
+          const statusStyle = r.connected
+            ? 'background:rgba(16,185,129,0.16); color:#34d399; border:1px solid rgba(16,185,129,0.35);'
+            : 'background:rgba(245,158,11,0.16); color:#fbbf24; border:1px solid rgba(245,158,11,0.35);';
+          const statusLabel = r.connected ? 'TERHUBUNG' : 'ESTIMASI';
+          return `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><strong>${escHtml(r.clusterName)}</strong></td>
+            <td>${escHtml(r.fdtId)}</td>
+            <td><strong>${escHtml(r.fatId)}</strong></td>
+            <td><span class="pill-line">${escHtml(r.line)}</span></td>
+            <td>${escHtml(r.cableName)}</td>
+            <td>${escHtml(r.cableType)}</td>
+            <td class="num"><strong>${Number(r.distanceMeters || 0).toFixed(1)}</strong></td>
+            <td>
+              <span style="display:inline-block; padding:2px 7px; border-radius:999px; font-size:0.7rem; font-weight:600; margin-right:6px; ${statusStyle}">${statusLabel}</span>
+              <span style="font-size:0.78rem; color:var(--muted, #94a3b8);">${escHtml(r.routeSummary || '-')}</span>
+            </td>
+          </tr>`;
+        })
+        .join('');
+    }
+
+    batchFatSearch.addEventListener('input', renderBatchFatTable);
+    batchFatFdtFilter.addEventListener('change', renderBatchFatTable);
+
+    function renderBatchResult(clusters, rows, fatRows = []) {
       batchResultSection.classList.remove('hidden');
       const totPoles = clusters.reduce((s, c) => s + c.totalPoles, 0);
       const totFdt = clusters.reduce((s, c) => s + c.fdtCount, 0);
@@ -4906,20 +5017,24 @@
           (r, idx) => `
           <tr>
             <td>${idx + 1}</td>
-            <td><strong>${r.clusterName}</strong></td>
+            <td><strong>${escHtml(r.clusterName)}</strong></td>
             <td class="num">${r.totalPoles}</td>
             <td class="num">${r.newPoles}</td>
             <td class="num">${r.existingPoles}</td>
             <td class="num">${r.fdtCount}</td>
-            <td>${r.fdtId}</td>
+            <td>${escHtml(r.fdtId)}</td>
             <td class="num">${r.linesInFdt}</td>
-            <td><span class="pill-line">${r.line}</span></td>
-            <td>${r.cableType}</td>
+            <td><span class="pill-line">${escHtml(r.line)}</span></td>
+            <td>${escHtml(r.cableType)}</td>
             <td class="num">${r.length2D}</td>
             <td class="num">${r.fatCount}</td>
           </tr>`
         )
         .join('');
+
+      currentBatchFatRows = Array.isArray(fatRows) ? fatRows : [];
+      populateBatchFatFilter(currentBatchFatRows);
+      renderBatchFatTable();
     }
 
     // --- Line Parser (Split Hasbel) ---

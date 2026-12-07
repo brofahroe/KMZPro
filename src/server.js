@@ -354,6 +354,7 @@ app.post('/api/batch-preview', upload.array('kmzFiles', 500), async (req, res) =
     res.json({
       clusterSummaries: result.clusterSummaries,
       rows: result.rows,
+      fatRows: result.fatRows,
     });
   } catch (err) {
     res.status(400).json({ error: err.message || 'Gagal memproses batch KMZ.' });
@@ -372,6 +373,21 @@ app.post('/api/batch-export', upload.array('kmzFiles', 500), async (req, res) =>
     res.send(result.csvBuffer);
   } catch (err) {
     res.status(400).json({ error: err.message || 'Gagal mengekspor CSV batch.' });
+  }
+});
+
+app.post('/api/batch-fat-export', upload.array('kmzFiles', 500), async (req, res) => {
+  try {
+    if (!req.files || req.files.length === 0) {
+      return res.status(400).json({ error: 'Pilih minimal 1 file KMZ/KML.' });
+    }
+    const { processBatchKmzToCsv } = require('./batchCsvExporter');
+    const result = await processBatchKmzToCsv(req.files);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="Jarak_FDT_FAT.csv"');
+    res.send(result.fatCsvBuffer);
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Gagal mengekspor CSV jarak FDT ke FAT.' });
   }
 });
 
