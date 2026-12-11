@@ -19,17 +19,58 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <style>
     :root {
-      --bg: #0f172a;
-      --surface: #1e293b;
-      --surface-2: #273549;
-      --border: #334155;
-      --text: #f1f5f9;
+      /* Surfaces */
+      --bg:            #090f1f;
+      --surface:       #111827;
+      --surface-2:     #1a2438;
+      --surface-3:     #1e2d45;
+      --surface-glass: rgba(17, 24, 39, 0.72);
+
+      /* Borders */
+      --border:        #1f2d45;
+      --border-2:      #2d3f5c;
+      --border-focus:  #38bdf8;
+
+      /* Text */
+      --text:          #f0f6ff;
+      --text-2:        #94a3b8;
+      --text-3:        #4d6584;
+
+      /* Accent — Primary (Sky Blue) */
+      --primary:        #38bdf8;
+      --primary-dark:   #0ea5e9;
+      --primary-glow:   rgba(56, 189, 248, 0.20);
+      --primary-border: rgba(56, 189, 248, 0.35);
+
+      /* Accent — Success (Green) */
+      --success:        #22c55e;
+      --success-dark:   #16a34a;
+      --success-glow:   rgba(34, 197, 94, 0.18);
+
+      /* Accent — Warning / Danger */
+      --warning:  #f59e0b;
+      --danger:   #ef4444;
+
+      /* Muted (kept for backward compat) */
       --muted: #94a3b8;
-      --primary: #38bdf8;
-      --primary-dark: #0284c7;
-      --success: #22c55e;
-      --warning: #f59e0b;
-      --danger: #ef4444;
+
+      /* Radius scale */
+      --r-sm:   6px;
+      --r-md:   10px;
+      --r-lg:   14px;
+      --r-xl:   18px;
+      --r-pill: 999px;
+
+      /* Shadow / elevation */
+      --shadow-sm:   0 2px 8px rgba(0, 0, 0, 0.35);
+      --shadow-md:   0 6px 20px rgba(0, 0, 0, 0.45);
+      --shadow-lg:   0 16px 40px rgba(0, 0, 0, 0.55);
+      --shadow-glow: 0 0 24px var(--primary-glow);
+
+      /* Transitions */
+      --t-fast: 0.10s ease;
+      --t-base: 0.18s ease;
+      --t-slow: 0.28s ease;
     }
 
     * {
@@ -38,11 +79,26 @@
       padding: 0;
     }
 
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-2);
+      border-radius: 999px;
+    }
+
     body {
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       background:
         radial-gradient(900px 420px at 12% -10%, rgba(56, 189, 248, 0.12), transparent 65%),
         radial-gradient(700px 380px at 90% 0%, rgba(34, 197, 94, 0.07), transparent 60%),
+        radial-gradient(800px 360px at 50% 110%, rgba(56, 189, 248, 0.04), transparent 60%),
         var(--bg);
       color: var(--text);
       line-height: 1.5;
@@ -64,10 +120,20 @@
       z-index: 40;
       margin: 0 -24px 20px;
       padding: calc(14px + env(safe-area-inset-top)) 24px 14px;
-      background: rgba(15, 23, 42, 0.86);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border-bottom: 1px solid rgba(51, 65, 85, 0.85);
+      background: rgba(9, 15, 31, 0.90);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+
+    .app-header::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent 0%, var(--primary-border) 30%, var(--primary-border) 70%, transparent 100%);
+      pointer-events: none;
     }
 
     .app-header-inner {
@@ -104,17 +170,25 @@
       gap: 8px;
       margin: 0;
       line-height: 1.2;
+      letter-spacing: -0.02em;
+      text-shadow: 0 0 24px rgba(56,189,248,0.35);
+    }
+
+    @keyframes suite-shimmer {
+      0%, 100% { border-color: rgba(56,189,248,0.32); }
+      50%       { border-color: rgba(56,189,248,0.70); }
     }
 
     .suite-pill {
       font-size: 0.7rem;
       font-weight: 600;
       padding: 2px 8px;
-      border-radius: 999px;
+      border-radius: var(--r-pill);
       background: rgba(56, 189, 248, 0.15);
-      color: #38bdf8;
+      color: var(--primary);
       border: 1px solid rgba(56, 189, 248, 0.32);
       white-space: nowrap;
+      animation: suite-shimmer 3s ease-in-out infinite;
     }
 
     .app-subtitle {
@@ -135,7 +209,7 @@
       align-items: center;
       gap: 6px;
       padding: 5px 10px;
-      border-radius: 999px;
+      border-radius: var(--r-pill);
       font-size: 0.76rem;
       font-weight: 600;
       background: rgba(245, 158, 11, 0.16);
@@ -148,7 +222,7 @@
       align-items: center;
       gap: 7px;
       padding: 8px 14px;
-      border-radius: 999px;
+      border-radius: var(--r-pill);
       background: linear-gradient(135deg, #38bdf8, #0ea5e9);
       color: #082f49;
       font-size: 0.82rem;
@@ -169,7 +243,7 @@
       gap: 12px;
       padding: 10px 14px;
       margin-bottom: 14px;
-      border-radius: 10px;
+      border-radius: var(--r-md);
       background: rgba(56, 189, 248, 0.12);
       border: 1px solid rgba(56, 189, 248, 0.35);
       color: #e0f2fe;
@@ -185,12 +259,28 @@
     }
 
     .card {
-      background: rgba(30, 41, 59, 0.94);
-      border: 1px solid var(--border);
-      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border-2);
+      border-radius: var(--r-lg);
       padding: 20px;
       margin-bottom: 18px;
-      box-shadow: 0 8px 24px rgba(2, 6, 23, 0.25);
+      box-shadow: var(--shadow-md);
+      border-left: 2px solid transparent;
+      transition: border-left-color var(--t-base);
+    }
+
+    .card:hover {
+      border-left-color: var(--primary);
+    }
+
+    .card-glass {
+      background: var(--surface-glass);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid var(--primary-border);
+      border-radius: var(--r-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
     }
 
     .upload-grid {
@@ -205,23 +295,68 @@
       }
     }
 
+    @keyframes shimmer-bg {
+      0%, 100% { background-color: rgba(56, 189, 248, 0.03); }
+      50%       { background-color: rgba(56, 189, 248, 0.07); }
+    }
+
+    @keyframes dropzone-pulse {
+      0%, 100% { border-color: var(--primary); }
+      50%       { border-color: var(--primary-border); }
+    }
+
+    @keyframes check-pop {
+      0%   { transform: scale(0); opacity: 0; }
+      70%  { transform: scale(1.15); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
     .dropzone {
       border: 2px dashed var(--border);
-      border-radius: 10px;
+      border-radius: var(--r-md);
       padding: 32px 20px;
       text-align: center;
       cursor: pointer;
-      transition: border-color 0.2s, background 0.2s;
+      transition: border-color var(--t-base), background-color var(--t-base);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 8px;
+      animation: shimmer-bg 3s ease-in-out infinite;
+    }
+
+    .dropzone:hover {
+      border-style: solid;
+      border-color: var(--primary-border);
+      background-color: rgba(56, 189, 248, 0.05);
+      animation: none;
     }
 
     .dropzone.dragover {
+      border-style: solid;
       border-color: var(--primary);
-      background: rgba(56, 189, 248, 0.08);
+      background: rgba(56, 189, 248, 0.10);
+      animation: dropzone-pulse 1.2s ease-in-out infinite;
+    }
+
+    .dropzone.loaded {
+      border-style: solid;
+      border-color: var(--success);
+      background-color: rgba(34, 197, 94, 0.07);
+      animation: none;
+    }
+
+    .dropzone.loaded .dropzone-check {
+      display: inline-flex !important;
+      animation: check-pop 0.22s ease-out forwards;
+    }
+
+    .dropzone-check {
+      display: none;
+      color: var(--success);
+      font-size: 1.2rem;
+      margin-top: 4px;
     }
 
     .dropzone strong {
@@ -246,9 +381,12 @@
 
     .form-group label {
       display: block;
-      font-size: 0.82rem;
-      color: var(--muted);
-      margin-bottom: 4px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-2);
+      margin-bottom: 5px;
     }
 
     .form-group input[type="number"],
@@ -257,12 +395,13 @@
     .toolbar select {
       width: 100%;
       padding: 8px 10px;
-      background: var(--bg);
+      height: 40px;
+      background: var(--surface-2);
       border: 1px solid var(--border);
       border-radius: 8px;
       color: var(--text);
       font-size: 0.9rem;
-      transition: border-color 0.15s, box-shadow 0.15s;
+      transition: border-color var(--t-base), box-shadow var(--t-base);
     }
 
     .form-group input[type="number"]:focus,
@@ -273,6 +412,17 @@
       outline: none;
       border-color: var(--primary);
       box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
+    }
+
+    .form-group select,
+    .toolbar select,
+    .kmz-map-controls select {
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      padding-right: 32px;
     }
 
     .checkbox-row {
@@ -297,7 +447,7 @@
       font-weight: 600;
       font-size: 0.9rem;
       cursor: pointer;
-      transition: opacity 0.15s, transform 0.1s;
+      transition: opacity var(--t-base), transform var(--t-fast);
     }
 
     button:disabled {
@@ -306,36 +456,105 @@
     }
 
     button:active:not(:disabled) {
-      transform: scale(0.98);
+      transform: scale(0.96);
     }
 
     .btn-primary {
-      background: var(--primary);
-      color: #0f172a;
+      background: linear-gradient(135deg, #38bdf8, #0ea5e9);
+      color: #04111f;
+      box-shadow: 0 4px 14px rgba(56,189,248,0.25);
+      letter-spacing: 0.01em;
+      transition: all var(--t-base);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      box-shadow: 0 6px 22px rgba(56,189,248,0.42);
+      transform: translateY(-1px);
     }
 
     .btn-success {
-      background: var(--success);
-      color: #052e16;
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #031a0d;
+      box-shadow: 0 4px 14px rgba(34,197,94,0.22);
+      letter-spacing: 0.01em;
+      transition: all var(--t-base);
+    }
+
+    .btn-success:hover:not(:disabled) {
+      box-shadow: 0 6px 22px rgba(34,197,94,0.38);
+      transform: translateY(-1px);
+    }
+
+    .button-spinner {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      animation: button-spin 0.8s linear infinite;
+    }
+
+    @keyframes button-spin {
+      to { transform: rotate(360deg); }
     }
 
     .alert {
-      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      max-height: 0;
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(-6px);
+      padding: 0 16px;
+      margin-bottom: 0;
+      border: 1px solid transparent;
       border-radius: 8px;
-      margin-bottom: 16px;
       font-size: 0.9rem;
-      display: none;
+      pointer-events: none;
+      transition: opacity var(--t-base), max-height var(--t-base), transform var(--t-base), padding var(--t-base), margin var(--t-base);
+    }
+
+    .alert.visible {
+      max-height: 80px;
+      opacity: 1;
+      transform: translateY(0);
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      pointer-events: auto;
+    }
+
+    .alert-icon {
+      flex-shrink: 0;
+    }
+
+    .alert-message {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .alert-close {
+      flex-shrink: 0;
+      padding: 0 4px;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font-size: 1.25rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .alert-close:hover:not(:disabled) {
+      opacity: 0.75;
     }
 
     .alert.error {
       background: rgba(239, 68, 68, 0.15);
-      border: 1px solid var(--danger);
+      border-color: var(--danger);
       color: #fecaca;
     }
 
     .alert.info {
       background: rgba(56, 189, 248, 0.12);
-      border: 1px solid var(--primary);
+      border-color: var(--primary);
       color: #bae6fd;
     }
 
@@ -347,10 +566,44 @@
     }
 
     .kpi {
-      background: var(--surface-2);
+      background: var(--surface-glass);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px;
+      border-top: 2px solid var(--primary);
+      border-radius: var(--r-md);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .skeleton {
+      display: block;
+      height: 12px;
+      border-radius: var(--r-pill);
+      background: linear-gradient(90deg, var(--surface-2), var(--surface-3), var(--surface-2));
+      background-size: 800px 100%;
+      animation: shimmer 1.5s linear infinite;
+    }
+
+    .skeleton-label {
+      width: 52%;
+      margin-bottom: 12px;
+    }
+
+    .skeleton-value {
+      width: 68%;
+      height: 24px;
+      margin-bottom: 10px;
+    }
+
+    .skeleton-sub {
+      width: 82%;
+      height: 10px;
+    }
+
+    @keyframes shimmer {
+      from { background-position: -800px 0; }
+      to { background-position: 800px 0; }
     }
 
     .kpi .label {
@@ -362,9 +615,12 @@
 
     .kpi .value {
       font-size: 1.5rem;
-      font-weight: 700;
+      font-weight: 800;
       margin-top: 4px;
-      color: var(--text);
+      background: linear-gradient(135deg, var(--primary), #7dd3fc);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
     }
 
     .kpi .sub {
@@ -382,7 +638,7 @@
     .badge {
       background: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 999px;
+      border-radius: var(--r-pill);
       padding: 4px 12px;
       font-size: 0.82rem;
     }
@@ -423,6 +679,20 @@
       border-radius: 8px;
     }
 
+    .table-wrap::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    .table-wrap::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .table-wrap::-webkit-scrollbar-thumb {
+      background: var(--border-2);
+      border-radius: var(--r-pill);
+    }
+    .table-wrap::-webkit-scrollbar-thumb:hover {
+      background: var(--text-3);
+    }
     .grid-2 {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -483,14 +753,21 @@
         right: 0;
         bottom: 0;
         z-index: 50;
-        display: grid;
-        grid-template-columns: repeat(7, 1fr);
-        background: rgba(15, 23, 42, 0.94);
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
-        border-top: 1px solid rgba(51, 65, 85, 0.9);
+        display: flex;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        scrollbar-width: none;
+        background: rgba(9, 15, 31, 0.95);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border-top: 1px solid transparent;
+        border-image: linear-gradient(90deg, transparent, rgba(56,189,248,0.4), transparent) 1;
         padding: 4px 2px max(6px, env(safe-area-inset-bottom));
         box-shadow: 0 -6px 20px rgba(2, 6, 23, 0.45);
+      }
+
+      .bottom-nav::-webkit-scrollbar {
+        display: none;
       }
 
       .bottom-nav-btn {
@@ -501,13 +778,16 @@
         justify-content: center;
         gap: 3px;
         padding: 6px 1px;
-        border-radius: 10px;
+        border-radius: var(--r-md);
         background: transparent;
         color: var(--muted);
         font-size: 0.6rem;
         font-weight: 600;
         line-height: 1.1;
         min-height: 50px;
+        min-width: 56px;
+        scroll-snap-align: center;
+        flex-shrink: 0;
         user-select: none;
         -webkit-user-select: none;
       }
@@ -526,12 +806,27 @@
       .bottom-nav-btn.active::before {
         content: '';
         position: absolute;
-        top: 0;
-        left: 24%;
-        right: 24%;
-        height: 2.5px;
-        border-radius: 999px;
+        top: 2px;
+        left: 50%;
+        transform: translateX(-50%) scaleX(1);
+        width: 28px;
+        height: 3px;
+        border-radius: var(--r-pill);
         background: var(--primary);
+        transition: transform var(--t-base), width var(--t-base);
+      }
+
+      .bottom-nav-btn:not(.active)::before {
+        content: '';
+        position: absolute;
+        top: 2px;
+        left: 50%;
+        transform: translateX(-50%) scaleX(0);
+        width: 28px;
+        height: 3px;
+        border-radius: var(--r-pill);
+        background: var(--primary);
+        transition: transform var(--t-base), width var(--t-base);
       }
 
       .dropzone {
@@ -614,6 +909,7 @@
       border-bottom: 1px solid var(--border);
       white-space: nowrap;
       z-index: 1;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
     }
 
     tbody td {
@@ -623,7 +919,27 @@
     }
 
     tbody tr:hover {
-      background: rgba(255, 255, 255, 0.03);
+      background: rgba(56, 189, 248, 0.04);
+      transition: background var(--t-fast);
+    }
+
+    tbody tr:nth-child(even) {
+      background: rgba(255, 255, 255, 0.015);
+    }
+
+    .table-empty-state {
+      text-align: center;
+      padding: 32px 16px;
+      color: var(--text-3);
+    }
+    .table-empty-state svg {
+      display: block;
+      margin: 0 auto 12px;
+      opacity: 0.4;
+    }
+    .table-empty-state p {
+      font-size: 0.9rem;
+      color: var(--text-3);
     }
 
     td.num,
@@ -650,7 +966,7 @@
     .pill-ok {
       display: inline-block;
       padding: 2px 8px;
-      border-radius: 999px;
+      border-radius: var(--r-pill);
       font-size: 0.74rem;
       font-weight: 700;
       background: rgba(34, 197, 94, 0.16);
@@ -661,7 +977,7 @@
     .pill-err {
       display: inline-block;
       padding: 2px 8px;
-      border-radius: 999px;
+      border-radius: var(--r-pill);
       font-size: 0.74rem;
       font-weight: 700;
       background: rgba(239, 68, 68, 0.16);
@@ -743,7 +1059,7 @@
       max-height: 86vh;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: var(--r-lg);
       box-shadow: 0 20px 50px rgba(2, 6, 23, 0.65);
       display: flex;
       flex-direction: column;
@@ -849,7 +1165,7 @@
     .route-step-no {
       width: 24px;
       height: 24px;
-      border-radius: 999px;
+      border-radius: var(--r-pill);
       background: rgba(56, 189, 248, 0.16);
       border: 1px solid rgba(56, 189, 248, 0.35);
       color: var(--primary);
@@ -1004,7 +1320,7 @@
       gap: 8px;
       max-width: calc(100% - 24px);
       padding: 8px 12px;
-      border-radius: 10px;
+      border-radius: var(--r-md);
       background: rgba(15, 23, 42, 0.9);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
@@ -1037,7 +1353,7 @@
     .legend-dot {
       width: 11px;
       height: 11px;
-      border-radius: 999px;
+      border-radius: var(--r-pill);
       display: inline-block;
       border: 1.5px solid #0f172a;
     }
@@ -1095,7 +1411,7 @@
       width: 100%;
       height: 185px;
       margin: 14px 0;
-      border-radius: 10px;
+      border-radius: var(--r-md);
       overflow: hidden;
       border: 1px solid var(--border);
       background: #0b1120;
@@ -1126,7 +1442,7 @@
       max-height: 280px;
       overflow-y: auto;
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: var(--r-md);
       background: var(--surface-2);
       padding: 6px;
       display: flex;
@@ -1171,7 +1487,7 @@
 
     .fc-cable-card {
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: var(--r-md);
       background: var(--surface-2);
       padding: 10px 12px;
     }
@@ -1252,7 +1568,7 @@
     .pill-warn {
       display: inline-block;
       padding: 2px 8px;
-      border-radius: 999px;
+      border-radius: var(--r-pill);
       font-size: 0.72rem;
       font-weight: 700;
       background: rgba(245, 158, 11, 0.16);
@@ -1263,7 +1579,7 @@
     .pill-info {
       display: inline-block;
       padding: 2px 8px;
-      border-radius: 999px;
+      border-radius: var(--r-pill);
       font-size: 0.72rem;
       font-weight: 700;
       background: rgba(56, 189, 248, 0.16);
@@ -1313,10 +1629,14 @@
       gap: 8px;
       margin-bottom: 20px;
       padding: 6px;
-      background: rgba(30, 41, 59, 0.72);
+      background: rgba(9, 15, 31, 0.6);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border: 1px solid var(--border);
       border-radius: 12px;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
     }
 
     .tab-btn {
@@ -1330,7 +1650,7 @@
       border-radius: 8px;
       font-weight: 600;
       font-size: 0.86rem;
-      transition: background 0.15s, color 0.15s, border-color 0.15s;
+      transition: all var(--t-base);
     }
 
     .tab-btn svg {
@@ -1340,21 +1660,30 @@
     }
 
     .tab-btn:hover:not(.active) {
-      background: rgba(255, 255, 255, 0.04);
+      background: var(--surface-glass);
       color: var(--text);
+      transform: translateY(-1px);
     }
 
     .tab-btn.active {
-      background: var(--primary);
-      color: #082f49;
+      background: linear-gradient(135deg, #38bdf8, #0284c7);
+      color: #04111f;
       border-color: var(--primary);
-      box-shadow: 0 4px 12px rgba(56, 189, 248, 0.25);
+      box-shadow: 0 4px 16px rgba(56,189,248,0.38);
+      transform: translateY(-1px);
     }
 
     .btn-secondary {
       background: var(--surface-2);
-      color: var(--text);
+      color: var(--text-2);
       border: 1px solid var(--border);
+      transition: all var(--t-base);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--border-focus);
+      color: var(--text);
+      background: var(--surface-3);
     }
 
     .btn-danger-sm {
@@ -1369,7 +1698,7 @@
     .inline-input {
       width: 96px;
       padding: 6px 8px;
-      background: var(--bg);
+      background: var(--surface-2);
       border: 1px solid var(--border);
       border-radius: 6px;
       color: var(--text);
@@ -1426,7 +1755,7 @@
       text-transform: uppercase;
       letter-spacing: 0.05em;
       padding: 3px 8px;
-      border-radius: 999px;
+      border-radius: var(--r-pill);
       background: rgba(56, 189, 248, 0.14);
       color: var(--primary);
       border: 1px solid rgba(56, 189, 248, 0.3);
@@ -1440,15 +1769,34 @@
     }
 
     .subview-switch {
+      position: relative;
+      isolation: isolate;
       display: inline-flex;
       gap: 4px;
       padding: 4px;
       background: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: var(--r-md);
+    }
+
+    .subview-switch::before {
+      content: '';
+      position: absolute;
+      z-index: 0;
+      top: 4px;
+      left: var(--subview-indicator-left, 4px);
+      width: var(--subview-indicator-width, 0);
+      height: calc(100% - 8px);
+      border: 1px solid var(--primary-border);
+      border-radius: 7px;
+      background: var(--surface-2);
+      pointer-events: none;
+      transition: left var(--t-base), width var(--t-base);
     }
 
     .subview-btn {
+      position: relative;
+      z-index: 1;
       display: inline-flex;
       align-items: center;
       gap: 6px;
@@ -1459,7 +1807,7 @@
       font-size: 0.82rem;
       font-weight: 600;
       border: 1px solid transparent;
-      transition: background 0.15s, color 0.15s, border-color 0.15s;
+      transition: background var(--t-base), color var(--t-base), border-color var(--t-base);
     }
 
     .subview-btn svg {
@@ -1474,9 +1822,9 @@
     }
 
     .subview-btn.active {
-      background: var(--surface-2);
+      background: transparent;
       color: var(--primary);
-      border-color: rgba(56, 189, 248, 0.4);
+      border-color: transparent;
     }
 
     .guide-page {
@@ -1490,7 +1838,7 @@
         linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(30, 41, 59, 0.96) 55%),
         var(--surface);
       border: 1px solid rgba(56, 189, 248, 0.35);
-      border-radius: 14px;
+      border-radius: var(--r-lg);
       padding: 20px;
       box-shadow: 0 8px 24px rgba(2, 6, 23, 0.25);
     }
@@ -1528,7 +1876,7 @@
       align-items: center;
       gap: 6px;
       padding: 4px 10px;
-      border-radius: 999px;
+      border-radius: var(--r-pill);
       font-size: 0.78rem;
       font-weight: 600;
       background: rgba(15, 23, 42, 0.72);
@@ -1543,7 +1891,7 @@
     .guide-card {
       background: rgba(30, 41, 59, 0.94);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: var(--r-lg);
       padding: 20px;
       box-shadow: 0 8px 24px rgba(2, 6, 23, 0.2);
     }
@@ -1566,7 +1914,7 @@
     .guide-step {
       background: var(--surface-2);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: var(--r-md);
       padding: 14px;
       display: flex;
       gap: 12px;
@@ -1576,7 +1924,7 @@
     .guide-step-num {
       width: 28px;
       height: 28px;
-      border-radius: 999px;
+      border-radius: var(--r-pill);
       background: rgba(56, 189, 248, 0.18);
       border: 1px solid rgba(56, 189, 248, 0.45);
       color: var(--primary);
@@ -1757,7 +2105,11 @@
       <button id="btnDismissIos" type="button" aria-label="Tutup">×</button>
     </div>
 
-    <div id="alertBox" class="alert"></div>
+    <div id="alertBox" class="alert" role="alert" aria-live="polite" aria-hidden="true">
+      <span class="alert-icon" aria-hidden="true"></span>
+      <span class="alert-message"></span>
+      <button class="alert-close" type="button" aria-label="Tutup notifikasi" disabled>×</button>
+    </div>
 
     <div class="tabs" role="tablist" aria-label="Menu Utama KMZPro">
       <button class="tab-btn active" data-tab="opname" role="tab" aria-selected="true">
@@ -1822,6 +2174,7 @@
               <div style="font-size: 0.82rem; color: var(--muted);">atau klik untuk memilih satu atau beberapa file
                 (maks. 500 file)</div>
               <div id="fileName" class="file-name"></div>
+              <span class="dropzone-check" style="display:none; color: var(--success); font-size: 1.2rem; margin-top: 4px;">✓ File dimuat</span>
               <input type="file" id="fileInput" accept=".kmz,.kml" multiple class="hidden" />
             </div>
           </div>
@@ -2237,12 +2590,14 @@
             <div id="baseKmzTitle">📂 <strong>1. KMZ Awal (Cluster)</strong> (.kmz / .kml)</div>
             <div id="baseKmzHint" style="font-size:0.8rem; color:var(--muted);">Tarik &amp; lepaskan atau klik untuk memilih</div>
             <div id="baseKmzName" class="file-name"></div>
+            <span class="dropzone-check" style="display:none; color: var(--success); font-size: 1.2rem; margin-top: 4px;">✓ File dimuat</span>
             <input type="file" id="baseKmzInput" accept=".kmz,.kml" class="hidden" />
           </div>
           <div id="mfKmzDropzone" class="dropzone" style="padding:24px 16px;">
             <div id="mfKmzTitle">🧵 <strong>2. KMZ Jalur MF</strong> (.kmz / .kml)</div>
             <div id="mfKmzHint" style="font-size:0.8rem; color:var(--muted);">Berisi rute LineString kabel MF</div>
             <div id="mfKmzName" class="file-name"></div>
+            <span class="dropzone-check" style="display:none; color: var(--success); font-size: 1.2rem; margin-top: 4px;">✓ File dimuat</span>
             <input type="file" id="mfKmzInput" accept=".kmz,.kml" class="hidden" />
           </div>
         </div>
@@ -2425,6 +2780,7 @@
             <div>📂 Tarik &amp; lepaskan file <strong>.kmz</strong> atau <strong>.kml</strong> di sini</div>
             <div style="font-size:0.82rem; color:var(--muted);">atau klik untuk memilih file dari komputer</div>
             <div id="cleanKmzName" class="file-name"></div>
+            <span class="dropzone-check" style="display:none; color: var(--success); font-size: 1.2rem; margin-top: 4px;">✓ File dimuat</span>
             <input type="file" id="cleanKmzInput" accept=".kmz,.kml" class="hidden" />
           </div>
 
@@ -2640,6 +2996,7 @@
           <div style="font-size:0.82rem; color:var(--muted);">atau klik untuk memilih beberapa file dari komputer (maks.
             500 file)</div>
           <div id="batchFileNames" class="file-name"></div>
+          <span class="dropzone-check" style="display:none; color: var(--success); font-size: 1.2rem; margin-top: 4px;">✓ File dimuat</span>
           <input type="file" id="batchKmzInput" accept=".kmz,.kml" multiple class="hidden" />
         </div>
 
@@ -3539,12 +3896,107 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script>
+    function animateCountUp(el, target, duration = 600) {
+      const isFloat = !Number.isInteger(target) || String(target).includes('.');
+      const decimals = isFloat ? (String(target).split('.')[1] || '').length : 0;
+      const start = performance.now();
+      function step(now) {
+        const elapsed = Math.min(now - start, duration);
+        const progress = elapsed / duration;
+        const eased = 1 - Math.pow(1 - progress, 3); // ease-out cubic
+        const current = target * eased;
+        el.textContent = isFloat ? current.toFixed(decimals) : Math.round(current).toLocaleString('id-ID');
+        if (elapsed < duration) requestAnimationFrame(step);
+        else el.textContent = isFloat ? target.toFixed(decimals) : target.toLocaleString('id-ID');
+      }
+      requestAnimationFrame(step);
+    }
+
+    const loadingButtonStates = new WeakMap();
+    function setButtonLoading(btn, isLoading, text = 'Memproses...') {
+      if (!btn) return;
+      if (isLoading) {
+        if (loadingButtonStates.has(btn)) return;
+        loadingButtonStates.set(btn, {
+          html: btn.innerHTML,
+          disabled: btn.disabled,
+          ariaBusy: btn.getAttribute('aria-busy'),
+        });
+
+        const spinner = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        spinner.setAttribute('viewBox', '0 0 24 24');
+        spinner.setAttribute('class', 'button-spinner');
+        spinner.setAttribute('aria-hidden', 'true');
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circle.setAttribute('cx', '12');
+        circle.setAttribute('cy', '12');
+        circle.setAttribute('r', '9');
+        circle.setAttribute('fill', 'none');
+        circle.setAttribute('stroke', 'currentColor');
+        circle.setAttribute('stroke-width', '3');
+        circle.setAttribute('stroke-dasharray', '40 20');
+        spinner.appendChild(circle);
+
+        const label = document.createElement('span');
+        label.textContent = text;
+        btn.replaceChildren(spinner, label);
+        btn.disabled = true;
+        btn.setAttribute('aria-busy', 'true');
+        return;
+      }
+
+      const state = loadingButtonStates.get(btn);
+      if (!state) return;
+      btn.innerHTML = state.html;
+      btn.disabled = state.disabled;
+      if (state.ariaBusy === null) btn.removeAttribute('aria-busy');
+      else btn.setAttribute('aria-busy', state.ariaBusy);
+      loadingButtonStates.delete(btn);
+    }
+
+    const skeletonStates = new WeakMap();
+    function showSkeletons(container, count) {
+      if (!container || skeletonStates.has(container)) return;
+      const section = container.closest('#resultSection, [id$="ResultSection"], #fcResultArea');
+      const state = {
+        html: container.innerHTML,
+        ariaBusy: container.getAttribute('aria-busy'),
+        section,
+        sectionWasHidden: Boolean(section && section.classList.contains('hidden')),
+      };
+      skeletonStates.set(container, state);
+      if (state.sectionWasHidden) section.classList.remove('hidden');
+      container.setAttribute('aria-busy', 'true');
+      const skeletonCount = Math.max(1, Math.floor(Number(count) || 1));
+      container.innerHTML = Array.from({ length: skeletonCount }, () => `
+        <div class="kpi" aria-hidden="true">
+          <span class="skeleton skeleton-label"></span>
+          <span class="skeleton skeleton-value"></span>
+          <span class="skeleton skeleton-sub"></span>
+        </div>
+      `).join('');
+    }
+
+    function hideSkeletons(container) {
+      if (!container) return;
+      const state = skeletonStates.get(container);
+      if (!state) return;
+      container.innerHTML = state.html;
+      if (state.ariaBusy === null) container.removeAttribute('aria-busy');
+      else container.setAttribute('aria-busy', state.ariaBusy);
+      if (state.sectionWasHidden) state.section.classList.add('hidden');
+      skeletonStates.delete(container);
+    }
+
     const dropzone = document.getElementById('dropzone');
     const fileInput = document.getElementById('fileInput');
     const fileNameEl = document.getElementById('fileName');
     const btnAnalyze = document.getElementById('btnAnalyze');
     const btnExport = document.getElementById('btnExport');
     const alertBox = document.getElementById('alertBox');
+    const alertIcon = alertBox.querySelector('.alert-icon');
+    const alertMessage = alertBox.querySelector('.alert-message');
+    const alertCloseButton = alertBox.querySelector('.alert-close');
     const resultSection = document.getElementById('resultSection');
     const clusterTitle = document.getElementById('clusterTitle');
     const poleBadges = document.getElementById('poleBadges');
@@ -3592,14 +4044,44 @@
     let fcEventMarkers = {};
     let fcCanvasState = { cx: 0, cy: 0, lonScale: 1, scale: 1, initialized: false };
     let fcCanvasDrag = null;
+    let alertDismissTimer = null;
 
-    function showAlert(msg, type = 'error') {
-      alertBox.textContent = msg;
-      alertBox.className = `alert ${type}`;
-      alertBox.style.display = 'block';
+    function showAlert(msg, type = 'error', autoDismiss = type === 'info' ? 6000 : 0) {
+      if (alertDismissTimer) {
+        clearTimeout(alertDismissTimer);
+        alertDismissTimer = null;
+      }
+      const alertType = type === 'info' ? 'info' : 'error';
+      alertIcon.textContent = alertType === 'info' ? '✅' : '❌';
+      alertMessage.textContent = msg;
+      alertBox.classList.remove('error', 'info');
+      alertBox.classList.add(alertType, 'visible');
+      alertBox.setAttribute('aria-hidden', 'false');
+      alertCloseButton.disabled = false;
+      if (autoDismiss > 0) {
+        alertDismissTimer = setTimeout(hideAlert, autoDismiss);
+      }
     }
+
     function hideAlert() {
-      alertBox.style.display = 'none';
+      if (alertDismissTimer) {
+        clearTimeout(alertDismissTimer);
+        alertDismissTimer = null;
+      }
+      alertBox.classList.remove('visible');
+      alertBox.setAttribute('aria-hidden', 'true');
+      alertCloseButton.disabled = true;
+    }
+
+    alertCloseButton.addEventListener('click', hideAlert);
+
+    function renderEmptyState(tbody, colspan = 6) {
+      tbody.innerHTML = `<tr><td colspan="${colspan}" class="table-empty-state">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/>
+    </svg>
+    <p>Belum ada data</p>
+  </td></tr>`;
     }
 
     function setFiles(fileList) {
@@ -3615,6 +4097,7 @@
         const extra = arr.length > 2 ? ` +${arr.length - 2} lainnya` : '';
         fileNameEl.textContent = `Terpilih ${arr.length} file: ${previewNames}${extra}`;
       }
+      dropzone.classList.add('loaded');
       btnAnalyze.disabled = false;
       btnExport.disabled = false;
       const btnUseTab1 = document.getElementById('btnUseTab1Kmz');
@@ -3660,8 +4143,8 @@
     btnAnalyze.addEventListener('click', async () => {
       if (!selectedFile) return;
       hideAlert();
-      btnAnalyze.disabled = true;
-      btnAnalyze.textContent = 'Memproses...';
+      showSkeletons(kpiGrid, 4);
+      setButtonLoading(btnAnalyze, true);
       try {
         const res = await fetch('/api/analyze', { method: 'POST', body: buildFormData() });
         const data = await res.json();
@@ -3671,16 +4154,16 @@
       } catch (err) {
         showAlert(err.message, 'error');
       } finally {
-        btnAnalyze.disabled = false;
-        btnAnalyze.textContent = 'Proses & Hitung';
+        hideSkeletons(kpiGrid);
+        setButtonLoading(btnAnalyze, false);
+        if (!currentOpname) resultSection.classList.add('hidden');
       }
     });
 
     btnExport.addEventListener('click', async () => {
       if (!selectedFile) return;
       hideAlert();
-      btnExport.disabled = true;
-      btnExport.textContent = 'Menyiapkan Excel...';
+      setButtonLoading(btnExport, true, 'Menyiapkan Excel...');
       try {
         const res = await fetch('/api/export', { method: 'POST', body: buildFormData() });
         if (!res.ok) {
@@ -3703,12 +4186,12 @@
       } catch (err) {
         showAlert(err.message, 'error');
       } finally {
-        btnExport.disabled = false;
-        btnExport.textContent = 'Download Opname (.xlsx)';
+        setButtonLoading(btnExport, false);
       }
     });
 
     function renderResult(opname) {
+      hideSkeletons(kpiGrid);
       resultSection.classList.remove('hidden');
       clusterTitle.textContent = opname.clusterTitle || '-';
 
@@ -3758,6 +4241,12 @@
           (k) => `<div class="kpi"><div class="label">${escHtml(k.label)}</div><div class="value">${k.value}</div><div class="sub">${escHtml(k.sub)}</div></div>`
         )
         .join('');
+      kpiGrid.querySelectorAll('.kpi .value').forEach(el => {
+        const raw = parseFloat(el.textContent.replace(/\./g, '').replace(',', '.'));
+        if (!isNaN(raw) && raw > 0 && /^[\d.,]+$/.test(el.textContent.trim())) {
+          animateCountUp(el, raw);
+        }
+      });
 
       poleBadges.innerHTML = Object.entries(t.poleByLabel)
         .map(([lbl, cnt]) => `<span class="badge">${lbl}: <strong>${cnt}</strong> btg</span>`)
@@ -3798,6 +4287,10 @@
       });
 
       rowCounter.textContent = `Menampilkan ${filtered.length} dari ${currentOpname.rows.length} pole`;
+      if (filtered.length === 0) {
+        renderEmptyState(tableBody, 11);
+        return;
+      }
       tableBody.innerHTML = filtered
         .map(
           (r, idx) => `
@@ -3827,6 +4320,14 @@
     const tabPanels = document.querySelectorAll('.tab-panel');
     const validTabs = new Set(Array.from(tabPanels).map((p) => p.id.replace(/^tab-/, '')));
 
+    function updateSubviewIndicator(switcher) {
+      if (!switcher) return;
+      const activeButton = switcher.querySelector('.subview-btn.active');
+      if (!activeButton) return;
+      switcher.style.setProperty('--subview-indicator-left', `${activeButton.offsetLeft}px`);
+      switcher.style.setProperty('--subview-indicator-width', `${activeButton.offsetWidth}px`);
+    }
+
     function activateTab(target, { syncUrl = true, scrollTop = false } = {}) {
       if (!validTabs.has(target)) return;
       tabBtns.forEach((b) => {
@@ -3840,6 +4341,8 @@
         b.setAttribute('aria-current', isActive ? 'page' : 'false');
       });
       tabPanels.forEach((p) => p.classList.toggle('hidden', p.id !== `tab-${target}`));
+      const visiblePanel = document.getElementById(`tab-${target}`);
+      updateSubviewIndicator(visiblePanel && visiblePanel.querySelector('.subview-switch'));
 
       if (syncUrl && window.history && window.history.replaceState) {
         const url = new URL(window.location.href);
@@ -3887,6 +4390,7 @@
         btn.classList.toggle('active', isActive);
         btn.setAttribute('aria-selected', String(isActive));
       });
+      updateSubviewIndicator(panel.querySelector('.subview-switch'));
 
       if (syncUrl && window.history && window.history.replaceState) {
         const url = new URL(window.location.href);
@@ -3903,8 +4407,13 @@
       }
     }
 
+    window.addEventListener('resize', () => {
+      document.querySelectorAll('.subview-switch').forEach(updateSubviewIndicator);
+    });
+
     tabPanels.forEach((panel) => {
       panel.dataset.subview = 'work';
+      updateSubviewIndicator(panel.querySelector('.subview-switch'));
       panel.querySelectorAll('.subview-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           setTabSubview(panel, btn.dataset.subview, { syncUrl: true });
@@ -4122,6 +4631,10 @@
 
     function renderCutTable() {
       cutEmptyNotice.style.display = cutRows.length === 0 ? 'block' : 'none';
+      if (cutRows.length === 0) {
+        renderEmptyState(cutTableBody, 11);
+        return;
+      }
 
       let totalRoute = 0;
       let totalFat = 0;
@@ -4178,6 +4691,12 @@
           (k) => `<div class="kpi"><div class="label">${k.label}</div><div class="value">${k.value}</div><div class="sub">${k.sub}</div></div>`
         )
         .join('');
+      cutKpiGrid.querySelectorAll('.kpi .value').forEach(el => {
+        const raw = parseFloat(el.textContent.replace(/\./g, '').replace(',', '.'));
+        if (!isNaN(raw) && raw > 0 && /^[\d.,]+$/.test(el.textContent.trim())) {
+          animateCountUp(el, raw);
+        }
+      });
     }
 
     function refreshCutRowDisplay(idx) {
@@ -4477,6 +4996,7 @@
       if (!file) return;
       baseKmzFile = file;
       baseKmzName.textContent = `Terpilih: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+      baseKmzDropzone.classList.add('loaded');
       updateMfButtons();
       hideAlert();
     }
@@ -4492,6 +5012,7 @@
         const totalKb = mfKmzFiles.reduce((s, f) => s + f.size, 0) / 1024;
         mfKmzName.textContent = `Terpilih: ${mfKmzFiles.length} file (${totalKb.toFixed(1)} KB)`;
       }
+      mfKmzDropzone.classList.add('loaded');
       updateMfButtons();
       hideAlert();
     }
@@ -4543,8 +5064,8 @@
     btnMfPreview.addEventListener('click', async () => {
       if (!baseKmzFile || mfKmzFiles.length === 0) return;
       hideAlert();
-      btnMfPreview.disabled = true;
-      btnMfPreview.textContent = 'Memproses...';
+      showSkeletons(mfKpiGrid, 4);
+      setButtonLoading(btnMfPreview, true);
       try {
         const res = await fetch('/api/mf-preview', { method: 'POST', body: buildMfFormData() });
         const data = await res.json();
@@ -4553,16 +5074,15 @@
       } catch (err) {
         showAlert(err.message, 'error');
       } finally {
-        btnMfPreview.disabled = false;
-        btnMfPreview.textContent = 'Preview Perubahan';
+        hideSkeletons(mfKpiGrid);
+        setButtonLoading(btnMfPreview, false);
       }
     });
 
     btnMfExport.addEventListener('click', async () => {
       if (!baseKmzFile || mfKmzFiles.length === 0) return;
       hideAlert();
-      btnMfExport.disabled = true;
-      btnMfExport.textContent = 'Menyiapkan KMZ...';
+      setButtonLoading(btnMfExport, true, 'Menyiapkan KMZ...');
       try {
         const res = await fetch('/api/mf-export', { method: 'POST', body: buildMfFormData() });
         if (!res.ok) {
@@ -4589,12 +5109,12 @@
       } catch (err) {
         showAlert(err.message, 'error');
       } finally {
-        btnMfExport.disabled = false;
-        btnMfExport.textContent = 'Download KMZ Hasil Edit';
+        setButtonLoading(btnMfExport, false);
       }
     });
 
     function renderMfResult(summary, changes) {
+      hideSkeletons(mfKpiGrid);
       mfResultSection.classList.remove('hidden');
       const isReverse = summary.mode === 'mf_to_white';
       const kpis = isReverse
@@ -4619,11 +5139,15 @@
           (k) => `<div class="kpi"><div class="label">${k.label}</div><div class="value">${k.value}</div><div class="sub">${k.sub}</div></div>`
         )
         .join('');
+      mfKpiGrid.querySelectorAll('.kpi .value').forEach(el => {
+        const raw = parseFloat(el.textContent.replace(/\./g, '').replace(',', '.'));
+        if (!isNaN(raw) && raw > 0 && /^[\d.,]+$/.test(el.textContent.trim())) {
+          animateCountUp(el, raw);
+        }
+      });
 
       if (changes.length === 0) {
-        mfTableBody.innerHTML = isReverse
-          ? '<tr><td colspan="6" style="text-align:center; color:var(--muted);">Tidak ada pole MF yang bersilangan dengan jalur kabel Cluster dalam toleransi jarak.</td></tr>'
-          : '<tr><td colspan="6" style="text-align:center; color:var(--muted);">Tidak ada pole 2.5" atau 3" yang berada dalam toleransi jarak jalur MF.</td></tr>';
+        renderEmptyState(mfTableBody, 6);
         return;
       }
 
@@ -4659,6 +5183,7 @@
       if (!file) return;
       cleanKmzFile = file;
       cleanKmzName.textContent = `Terpilih: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+      cleanKmzDropzone.classList.add('loaded');
       btnCleanPreview.disabled = false;
       btnCleanExport.disabled = false;
       hideAlert();
@@ -4716,8 +5241,8 @@
         return;
       }
       hideAlert();
-      btnCleanPreview.disabled = true;
-      btnCleanPreview.textContent = 'Memproses...';
+      showSkeletons(cleanKpiGrid, 4);
+      setButtonLoading(btnCleanPreview, true);
       try {
         const res = await fetch('/api/clean-preview', { method: 'POST', body: buildCleanFormData() });
         const data = await res.json();
@@ -4726,8 +5251,8 @@
       } catch (err) {
         showAlert(err.message, 'error');
       } finally {
-        btnCleanPreview.disabled = false;
-        btnCleanPreview.textContent = 'Preview Pengurangan';
+        hideSkeletons(cleanKpiGrid);
+        setButtonLoading(btnCleanPreview, false);
       }
     });
 
@@ -4738,8 +5263,7 @@
         return;
       }
       hideAlert();
-      btnCleanExport.disabled = true;
-      btnCleanExport.textContent = 'Menyiapkan File...';
+      setButtonLoading(btnCleanExport, true, 'Menyiapkan File...');
       try {
         const res = await fetch('/api/clean-export', { method: 'POST', body: buildCleanFormData() });
         if (!res.ok) {
@@ -4762,12 +5286,12 @@
       } catch (err) {
         showAlert(err.message, 'error');
       } finally {
-        btnCleanExport.disabled = false;
-        btnCleanExport.textContent = 'Download Hasil';
+        setButtonLoading(btnCleanExport, false);
       }
     });
 
     function renderCleanResult(summary, breakdown) {
+      hideSkeletons(cleanKpiGrid);
       cleanResultSection.classList.remove('hidden');
       const origKB = (summary.originalSizeBytes / 1024).toFixed(1);
       const outKB = (summary.outputSizeBytes / 1024).toFixed(1);
@@ -4804,14 +5328,23 @@
           (k) => `<div class="kpi"><div class="label">${k.label}</div><div class="value">${k.value}</div><div class="sub">${k.sub}</div></div>`
         )
         .join('');
+      cleanKpiGrid.querySelectorAll('.kpi .value').forEach(el => {
+        const raw = parseFloat(el.textContent.replace(/\./g, '').replace(',', '.'));
+        if (!isNaN(raw) && raw > 0 && /^[\d.,]+$/.test(el.textContent.trim())) {
+          animateCountUp(el, raw);
+        }
+      });
 
       const fallbackStatusLabel = summary.mode === 'hide' ? 'Disembunyikan (visibility=0)' : 'Dihapus Permanen';
-      cleanTableBody.innerHTML = breakdown
-        .map(
-          (b, idx) => {
-            const isAffected = b.affected !== undefined ? b.affected : b.foldersAffected > 0;
-            const statusText = b.statusLabel || (isAffected ? fallbackStatusLabel : 'Tidak ditemukan');
-            return `
+      if (breakdown.length === 0) {
+        renderEmptyState(cleanTableBody, 5);
+      } else {
+        cleanTableBody.innerHTML = breakdown
+          .map(
+            (b, idx) => {
+              const isAffected = b.affected !== undefined ? b.affected : b.foldersAffected > 0;
+              const statusText = b.statusLabel || (isAffected ? fallbackStatusLabel : 'Tidak ditemukan');
+              return `
           <tr>
             <td>${idx + 1}</td>
             <td><strong>${escHtml(b.category)}</strong></td>
@@ -4819,9 +5352,10 @@
             <td class="num">${b.placemarksAffected}</td>
             <td style="color:${isAffected ? 'var(--success)' : 'var(--muted)'};">${escHtml(statusText)}</td>
           </tr>`;
-          }
-        )
-        .join('');
+            }
+          )
+          .join('');
+      }
     }
 
     // --- Batch Summary KMZ -> CSV ---
@@ -4849,6 +5383,7 @@
       const previewNames = arr.slice(0, 3).map((f) => f.name).join(', ');
       const extra = arr.length > 3 ? ` +${arr.length - 3} lainnya` : '';
       batchFileNames.textContent = `Terpilih ${arr.length} file: ${previewNames}${extra}`;
+      batchDropzone.classList.add('loaded');
       btnBatchPreview.disabled = false;
       btnBatchExport.disabled = false;
       btnBatchFatExport.disabled = false;
@@ -4879,8 +5414,8 @@
     btnBatchPreview.addEventListener('click', async () => {
       if (batchFiles.length === 0) return;
       hideAlert();
-      btnBatchPreview.disabled = true;
-      btnBatchPreview.textContent = 'Memproses...';
+      showSkeletons(batchKpiGrid, 4);
+      setButtonLoading(btnBatchPreview, true);
       try {
         const res = await fetch('/api/batch-preview', { method: 'POST', body: buildBatchFormData() });
         const data = await res.json();
@@ -4889,16 +5424,15 @@
       } catch (err) {
         showAlert(err.message, 'error');
       } finally {
-        btnBatchPreview.disabled = false;
-        btnBatchPreview.textContent = 'Preview Summary';
+        hideSkeletons(batchKpiGrid);
+        setButtonLoading(btnBatchPreview, false);
       }
     });
 
-    async function downloadBatchCsv(endpoint, downloadFilename, buttonEl, idleLabel) {
+    async function downloadBatchCsv(endpoint, downloadFilename, buttonEl) {
       if (batchFiles.length === 0) return;
       hideAlert();
-      buttonEl.disabled = true;
-      buttonEl.textContent = 'Menyiapkan CSV...';
+      setButtonLoading(buttonEl, true, 'Menyiapkan CSV...');
       try {
         const res = await fetch(endpoint, { method: 'POST', body: buildBatchFormData() });
         if (!res.ok) {
@@ -4917,17 +5451,16 @@
       } catch (err) {
         showAlert(err.message, 'error');
       } finally {
-        buttonEl.disabled = false;
-        buttonEl.textContent = idleLabel;
+        setButtonLoading(buttonEl, false);
       }
     }
 
     btnBatchExport.addEventListener('click', () => {
-      downloadBatchCsv('/api/batch-export', 'Summary_Batch_KMZ.csv', btnBatchExport, 'Download Summary (.csv)');
+      downloadBatchCsv('/api/batch-export', 'Summary_Batch_KMZ.csv', btnBatchExport);
     });
 
     btnBatchFatExport.addEventListener('click', () => {
-      downloadBatchCsv('/api/batch-fat-export', 'Jarak_FDT_FAT.csv', btnBatchFatExport, 'Download Jarak FDT \u2192 FAT (.csv)');
+      downloadBatchCsv('/api/batch-fat-export', 'Jarak_FDT_FAT.csv', btnBatchFatExport);
     });
 
     function populateBatchFatFilter(fatRows) {
@@ -4993,6 +5526,7 @@
     batchFatFdtFilter.addEventListener('change', renderBatchFatTable);
 
     function renderBatchResult(clusters, rows, fatRows = []) {
+      hideSkeletons(batchKpiGrid);
       batchResultSection.classList.remove('hidden');
       const totPoles = clusters.reduce((s, c) => s + c.totalPoles, 0);
       const totFdt = clusters.reduce((s, c) => s + c.fdtCount, 0);
@@ -5011,10 +5545,19 @@
           (k) => `<div class="kpi"><div class="label">${k.label}</div><div class="value">${k.value}</div><div class="sub">${k.sub}</div></div>`
         )
         .join('');
+      batchKpiGrid.querySelectorAll('.kpi .value').forEach(el => {
+        const raw = parseFloat(el.textContent.replace(/\./g, '').replace(',', '.'));
+        if (!isNaN(raw) && raw > 0 && /^[\d.,]+$/.test(el.textContent.trim())) {
+          animateCountUp(el, raw);
+        }
+      });
 
-      batchTableBody.innerHTML = rows
-        .map(
-          (r, idx) => `
+      if (rows.length === 0) {
+        renderEmptyState(batchTableBody, 12);
+      } else {
+        batchTableBody.innerHTML = rows
+          .map(
+            (r, idx) => `
           <tr>
             <td>${idx + 1}</td>
             <td><strong>${escHtml(r.clusterName)}</strong></td>
@@ -5029,8 +5572,9 @@
             <td class="num">${r.length2D}</td>
             <td class="num">${r.fatCount}</td>
           </tr>`
-        )
-        .join('');
+          )
+          .join('');
+      }
 
       currentBatchFatRows = Array.isArray(fatRows) ? fatRows : [];
       populateBatchFatFilter(currentBatchFatRows);
@@ -5081,8 +5625,8 @@
     btnSplitPreview.addEventListener('click', async () => {
       if (!splitKmzFile) return;
       hideAlert();
-      btnSplitPreview.disabled = true;
-      btnSplitPreview.textContent = 'Memproses...';
+      showSkeletons(splitKpiGrid, 5);
+      setButtonLoading(btnSplitPreview, true);
       try {
         const res = await fetch('/api/split-preview', { method: 'POST', body: buildSplitFormData() });
         const data = await res.json();
@@ -5091,16 +5635,15 @@
       } catch (err) {
         showAlert(err.message, 'error');
       } finally {
-        btnSplitPreview.disabled = false;
-        btnSplitPreview.textContent = 'Proses & Preview Hasbel';
+        hideSkeletons(splitKpiGrid);
+        setButtonLoading(btnSplitPreview, false);
       }
     });
 
-    async function downloadSplit(formatOverride, btnEl, origLabel) {
+    async function downloadSplit(formatOverride, btnEl) {
       if (!splitKmzFile) return;
       hideAlert();
-      btnEl.disabled = true;
-      btnEl.textContent = 'Menyiapkan...';
+      setButtonLoading(btnEl, true, 'Menyiapkan...');
       try {
         const res = await fetch('/api/split-export', {
           method: 'POST',
@@ -5126,19 +5669,19 @@
       } catch (err) {
         showAlert(err.message, 'error');
       } finally {
-        btnEl.disabled = false;
-        btnEl.textContent = origLabel;
+        setButtonLoading(btnEl, false);
       }
     }
 
     btnSplitExportMap.addEventListener('click', () =>
-      downloadSplit(document.getElementById('splitFormat').value, btnSplitExportMap, 'Download KMZ/KML')
+      downloadSplit(document.getElementById('splitFormat').value, btnSplitExportMap)
     );
     btnSplitExportCsv.addEventListener('click', () =>
-      downloadSplit('csv', btnSplitExportCsv, 'Download CSV')
+      downloadSplit('csv', btnSplitExportCsv)
     );
 
     function renderSplitResult(summary, hasbels) {
+      hideSkeletons(splitKpiGrid);
       splitResultSection.classList.remove('hidden');
       const kpis = [
         { label: 'Total Hasbel', value: summary.totalHasbels, sub: `maks. ${summary.maxHasbelMeters} m / hasbel` },
@@ -5153,9 +5696,12 @@
         )
         .join('');
 
-      splitTableBody.innerHTML = hasbels
-        .map(
-          (h) => `
+      if (hasbels.length === 0) {
+        renderEmptyState(splitTableBody, 10);
+      } else {
+        splitTableBody.innerHTML = hasbels
+          .map(
+            (h) => `
           <tr>
             <td>${h.no}</td>
             <td class="num"><span style="display:inline-block; width:14px; height:14px; border-radius:4px; background:${h.colorHex}; vertical-align:middle;"></span></td>
@@ -5168,8 +5714,9 @@
             <td style="color:${h.isJointClosure ? 'var(--warning)' : 'var(--success)'}; font-weight:600;">${escHtml(h.endPole)}</td>
             <td class="remark">${escHtml(h.slackLocations || '-')}</td>
           </tr>`
-        )
-        .join('');
+          )
+          .join('');
+      }
     }
 
     // --- Hitung Jarak OLT -> FDT (Multi-File) ---
@@ -5796,8 +6343,8 @@
       if (oltFdtFiles.length === 0) return;
       hideAlert();
       oltFdtErrorBox.classList.add('hidden');
-      btnOltFdtAnalyze.disabled = true;
-      btnOltFdtAnalyze.textContent = 'Menelusuri Jalur...';
+      showSkeletons(oltFdtKpiGrid, 4);
+      setButtonLoading(btnOltFdtAnalyze, true, 'Menelusuri Jalur...');
       try {
         const res = await fetch('/api/oltfdt-analyze', {
           method: 'POST',
@@ -5810,16 +6357,15 @@
       } catch (err) {
         showAlert(err.message, 'error');
       } finally {
-        btnOltFdtAnalyze.disabled = false;
-        btnOltFdtAnalyze.textContent = 'Hitung Jarak OLT → FDT';
+        hideSkeletons(oltFdtKpiGrid);
+        setButtonLoading(btnOltFdtAnalyze, false);
       }
     });
 
-    async function downloadOltFdt(format, btnEl, origLabel) {
+    async function downloadOltFdt(format, btnEl) {
       if (oltFdtFiles.length === 0) return;
       hideAlert();
-      btnEl.disabled = true;
-      btnEl.textContent = 'Menyiapkan...';
+      setButtonLoading(btnEl, true, 'Menyiapkan...');
       try {
         const res = await fetch('/api/oltfdt-export', {
           method: 'POST',
@@ -5844,19 +6390,19 @@
       } catch (err) {
         showAlert(err.message, 'error');
       } finally {
-        btnEl.disabled = false;
-        btnEl.textContent = origLabel;
+        setButtonLoading(btnEl, false);
       }
     }
 
     btnOltFdtExportCsv.addEventListener('click', () =>
-      downloadOltFdt('csv', btnOltFdtExportCsv, 'Download CSV')
+      downloadOltFdt('csv', btnOltFdtExportCsv)
     );
     btnOltFdtExportKmz.addEventListener('click', () =>
-      downloadOltFdt('kmz', btnOltFdtExportKmz, 'Download Jalur (.kmz)')
+      downloadOltFdt('kmz', btnOltFdtExportKmz)
     );
 
     function renderOltFdtResult(data) {
+      hideSkeletons(oltFdtKpiGrid);
       currentOltFdtData = data;
       if (!data.ok && data.error) {
         oltFdtErrorTitle.textContent = `⚠️ ${data.error}`;
@@ -5898,6 +6444,12 @@
           (k) => `<div class="kpi"><div class="label">${escHtml(k.label)}</div><div class="value">${escHtml(k.value)}</div><div class="sub">${escHtml(k.sub)}</div></div>`
         )
         .join('');
+      oltFdtKpiGrid.querySelectorAll('.kpi .value').forEach(el => {
+        const raw = parseFloat(el.textContent.replace(/\./g, '').replace(',', '.'));
+        if (!isNaN(raw) && raw > 0 && /^[\d.,]+$/.test(el.textContent.trim())) {
+          animateCountUp(el, raw);
+        }
+      });
 
       oltFdtFocusedIdx = 'ALL';
       const results = data.results || [];
@@ -6051,8 +6603,7 @@
 
       oltFdtRowCounter.textContent = `Menampilkan ${filtered.length} dari ${rows.length} FDT`;
       if (filtered.length === 0) {
-        oltFdtTableBody.innerHTML =
-          '<tr><td colspan="9" style="text-align:center; color:var(--muted);">Tidak ada data FDT yang ditampilkan.</td></tr>';
+        renderEmptyState(oltFdtTableBody, 9);
         return;
       }
 
@@ -6991,8 +7542,8 @@
       }
 
       hideAlert();
-      btnFcAnalyze.disabled = true;
-      btnFcAnalyze.textContent = 'Menganalisis...';
+      showSkeletons(fcKpiGrid, 4);
+      setButtonLoading(btnFcAnalyze, true, 'Menganalisis...');
       try {
         const launchOffset = Math.max(0, parseFloat(fcLaunchOffset.value) || 0);
         const timeMode = fcSorTimeMode && fcSorTimeMode.value === 'oneway' ? 'oneway' : 'roundtrip';
@@ -7028,11 +7579,14 @@
       } catch (err) {
         showAlert(err.message, 'error');
       } finally {
+        hideSkeletons(fcKpiGrid);
+        setButtonLoading(btnFcAnalyze, false);
         updateFcAnalyzeButtonState();
       }
     }
 
     function renderFcAnalysisResult(launchOffset, timeMode) {
+      hideSkeletons(fcKpiGrid);
       if (!fcAnalysisData) return;
       const a = fcAnalysisData;
       const hasSor = Boolean(fcSorData);
