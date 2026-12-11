@@ -2647,6 +2647,57 @@
           </div>
         </div>
       </div>
+
+      <div class="card" style="margin-top:16px;">
+        <div style="margin-bottom:14px;">
+          <h2 style="font-size:1.15rem;">Penomoran Ulang Pole di NEW POLE</h2>
+          <p style="font-size:0.85rem; color:var(--muted);">
+            Nomori pole mengikuti jalur kabel dari FDT pertama dengan format
+            <strong>[kode FDT]-[kode line]-[nomor pole]</strong>.
+          </p>
+        </div>
+        <div class="upload-grid" style="margin-bottom:16px;">
+          <div id="renumberKmzDropzone" class="dropzone" style="padding:24px 16px;">
+            <div>📂 <strong>KMZ/KML yang berisi NEW POLE dan jalur kabel</strong></div>
+            <div style="font-size:0.8rem; color:var(--muted);">Tarik &amp; lepaskan atau klik untuk memilih</div>
+            <div id="renumberKmzName" class="file-name"></div>
+            <span class="dropzone-check" style="display:none; color:var(--success); font-size:1.2rem; margin-top:4px;">✓ File dimuat</span>
+            <input type="file" id="renumberKmzInput" accept=".kmz,.kml" class="hidden" />
+          </div>
+        </div>
+        <div class="cut-controls">
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="renumberTolerance">Toleransi Pole ke Jalur Kabel (meter)</label>
+            <input type="number" id="renumberTolerance" value="10" min="0" max="1000" step="1" />
+          </div>
+          <div class="actions" style="margin-top:0;">
+            <button id="btnRenumberPreview" class="btn-primary" disabled>Preview Penomoran</button>
+            <button id="btnRenumberExport" class="btn-success" disabled>Download Hasil Penomoran</button>
+          </div>
+        </div>
+      </div>
+      <div id="renumberResultSection" class="hidden">
+        <div id="renumberKpiGrid" class="kpi-grid"></div>
+        <div class="card">
+          <div style="font-size:0.9rem; font-weight:600; margin-bottom:10px;">Urutan Penomoran Pole</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>NO</th>
+                  <th>NAMA POLE</th>
+                  <th>FDT</th>
+                  <th>LINE</th>
+                  <th>HASIL PENOMORAN</th>
+                  <th class="num">JARAK KE KABEL (m)</th>
+                </tr>
+              </thead>
+              <tbody id="renumberTableBody"></tbody>
+            </table>
+          </div>
+          <div id="renumberUnmatched" class="hidden" style="margin-top:12px; color:var(--warning);"></div>
+        </div>
+      </div>
       </div>
 
       <section class="tab-guide-view guide-page hidden" aria-label="Cara Penggunaan Edit KMZ Jalur MF">
@@ -2737,6 +2788,11 @@
             <li>Jika ada tiang yang seharusnya berubah tetapi belum terdeteksi, coba naikkan <strong>Toleransi Jarak</strong> secara bertahap (misal dari <span class="guide-code">5 m</span> ke <span class="guide-code">8 m</span> atau <span class="guide-code">10 m</span>) lalu klik <em>Preview Perubahan</em> kembali.</li>
             <li>File KMZ asli Anda tidak akan tertimpa — hasil unduhan selalu diberi akhiran nama baru (<span class="guide-code">_EDITED_MF.kmz</span> atau <span class="guide-code">_MF_WHITE.kmz</span>).</li>
           </ul>
+        </div>
+
+        <div class="guide-card" style="margin-top:16px;">
+          <h3>🔢 Penomoran Ulang Pole</h3>
+          <p>Di bagian Alat pada tab ini, unggah KMZ/KML yang memiliki folder <span class="guide-code">NEW POLE</span>, FDT, dan jalur kabel. Atur toleransi jarak, pilih <strong>Preview Penomoran</strong> untuk memeriksa kode dan urutan dari FDT pertama, lalu unduh hasilnya. Pole di luar toleransi tidak diubah dan dilaporkan pada preview.</p>
         </div>
 
         <div class="guide-footer">
@@ -5165,6 +5221,127 @@
         )
         .join('');
     }
+
+    // --- Penomoran Ulang Pole di NEW POLE ---
+    const renumberKmzDropzone = document.getElementById('renumberKmzDropzone');
+    const renumberKmzInput = document.getElementById('renumberKmzInput');
+    const renumberKmzName = document.getElementById('renumberKmzName');
+    const btnRenumberPreview = document.getElementById('btnRenumberPreview');
+    const btnRenumberExport = document.getElementById('btnRenumberExport');
+    const renumberResultSection = document.getElementById('renumberResultSection');
+    const renumberKpiGrid = document.getElementById('renumberKpiGrid');
+    const renumberTableBody = document.getElementById('renumberTableBody');
+    const renumberUnmatched = document.getElementById('renumberUnmatched');
+    let renumberKmzFile = null;
+
+    function setRenumberKmz(file) {
+      if (!file || !/\.(kmz|kml)$/i.test(file.name)) return;
+      renumberKmzFile = file;
+      renumberKmzName.textContent = `Terpilih: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+      renumberKmzDropzone.classList.add('loaded');
+      btnRenumberPreview.disabled = false;
+      btnRenumberExport.disabled = false;
+      renumberResultSection.classList.add('hidden');
+      hideAlert();
+    }
+
+    wireDropzone(renumberKmzDropzone, renumberKmzInput, setRenumberKmz);
+
+    function buildRenumberFormData() {
+      const fd = new FormData();
+      fd.append('kmzFile', renumberKmzFile);
+      fd.append('toleranceMeters', document.getElementById('renumberTolerance').value);
+      return fd;
+    }
+
+    function renderRenumberResult(data) {
+      renumberResultSection.classList.remove('hidden');
+      const summary = data.summary;
+      renumberKpiGrid.innerHTML = [
+        { label: 'Total Pole NEW', value: summary.totalNewPoles },
+        { label: 'Dinomerkan', value: summary.renumberedCount },
+        { label: 'Sudah Sesuai', value: summary.alreadyCorrectCount },
+        { label: 'Di luar toleransi', value: summary.unmatchedCount },
+      ]
+        .map((item) => `<div class="kpi"><div class="label">${item.label}</div><div class="value">${item.value}</div><div class="sub">toleransi ≤ ${summary.toleranceMeters} m</div></div>`)
+        .join('');
+
+      renumberTableBody.replaceChildren();
+      for (const [index, item] of data.results.entries()) {
+        const row = document.createElement('tr');
+        const values = [
+          index + 1,
+          item.poleId,
+          item.fdtCode,
+          item.lineCode,
+          item.newPoleId,
+          `${item.distanceMeters} m`,
+        ];
+        for (let columnIndex = 0; columnIndex < values.length; columnIndex++) {
+          const cell = document.createElement('td');
+          cell.textContent = values[columnIndex];
+          if (columnIndex === 5) cell.className = 'num';
+          row.appendChild(cell);
+        }
+        renumberTableBody.appendChild(row);
+      }
+      if (data.results.length === 0) renderEmptyState(renumberTableBody, 6);
+
+      renumberUnmatched.classList.toggle('hidden', data.unmatched.length === 0);
+      renumberUnmatched.textContent = data.unmatched.length
+        ? `Pole tidak dinomori karena tidak cocok: ${data.unmatched.map((item) => `${item.poleId} (${item.reason})`).join('; ')}`
+        : '';
+    }
+
+    btnRenumberPreview.addEventListener('click', async () => {
+      if (!renumberKmzFile) return;
+      hideAlert();
+      setButtonLoading(btnRenumberPreview, true);
+      try {
+        const res = await fetch('/api/pole-renumber-preview', {
+          method: 'POST',
+          body: buildRenumberFormData(),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Gagal memproses penomoran pole.');
+        renderRenumberResult(data);
+      } catch (err) {
+        showAlert(err.message, 'error');
+      } finally {
+        setButtonLoading(btnRenumberPreview, false);
+      }
+    });
+
+    btnRenumberExport.addEventListener('click', async () => {
+      if (!renumberKmzFile) return;
+      hideAlert();
+      setButtonLoading(btnRenumberExport, true, 'Menyiapkan file...');
+      try {
+        const res = await fetch('/api/pole-renumber-export', {
+          method: 'POST',
+          body: buildRenumberFormData(),
+        });
+        if (!res.ok) {
+          const data = await res.json();
+          throw new Error(data.error || 'Gagal mengekspor file hasil penomoran.');
+        }
+        const blob = await res.blob();
+        const disposition = res.headers.get('Content-Disposition') || '';
+        const filename = disposition.match(/filename="([^"]+)"/)?.[1] || 'Pole_Numbered.kmz';
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        showAlert(err.message, 'error');
+      } finally {
+        setButtonLoading(btnRenumberExport, false);
+      }
+    });
 
     // --- Bersihkan KMZ (Filter Item) ---
     const cleanKmzDropzone = document.getElementById('cleanKmzDropzone');

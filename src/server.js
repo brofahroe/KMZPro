@@ -264,6 +264,72 @@ app.post('/api/mf-export', mfUpload, async (req, res) => {
   }
 });
 
+function parsePoleRenumberOptions(body = {}) {
+  const toleranceMeters = parseFloat(body.toleranceMeters);
+  return {
+    toleranceMeters:
+      Number.isFinite(toleranceMeters) && toleranceMeters >= 0
+        ? toleranceMeters
+        : 10,
+  };
+}
+
+app.post('/api/pole-renumber-preview', upload.single('kmzFile'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'File KMZ/KML wajib diunggah.' });
+    }
+    const { renumberNewPoles } = require('./kmzPoleRenumber');
+    const result = await renumberNewPoles(
+      req.file.buffer,
+      req.file.originalname,
+      parsePoleRenumberOptions(req.body)
+    );
+    res.json({
+      summary: result.summary,
+      results: result.results,
+      unmatched: result.unmatched,
+    });
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Gagal menomori ulang pole.' });
+  }
+});
+
+app.post('/api/pole-renumber-export', upload.single('kmzFile'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'File KMZ/KML wajib diunggah.' });
+    }
+    const { renumberNewPoles } = require('./kmzPoleRenumber');
+    const result = await renumberNewPoles(
+      req.file.buffer,
+      req.file.originalname,
+      parsePoleRenumberOptions(req.body)
+    );
+    if (result.results.length === 0) {
+      return res.status(400).json({
+        error: 'Tidak ada pole yang terhubung ke jalur kabel dalam toleransi yang dipilih.',
+      });
+    }
+
+    const baseName = path
+      .basename(req.file.originalname, path.extname(req.file.originalname))
+      .replace(/[^\w\- ]+/g, '_');
+    const ext = path.extname(req.file.originalname).toLowerCase() === '.kml' ? 'kml' : 'kmz';
+    const outName = `${baseName}_POLE_NUMBERED.${ext}`;
+    res.setHeader(
+      'Content-Type',
+      ext === 'kml'
+        ? 'application/vnd.google-earth.kml+xml'
+        : 'application/vnd.google-earth.kmz'
+    );
+    res.setHeader('Content-Disposition', `attachment; filename="${outName}"`);
+    res.send(result.outputBuffer);
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Gagal mengekspor KMZ/KML hasil penomoran.' });
+  }
+});
+
 function parseCleanOptions(body = {}) {
   let targets = [];
   if (typeof body.targets === 'string') {
