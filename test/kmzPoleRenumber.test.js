@@ -62,14 +62,18 @@ test('renumbers NEW POLE placemarks in cable order starting from the FDT', async
   assert.deepEqual(
     result.results.map((item) => [item.poleId, item.newPoleId]),
     [
-      ['Pole A', 'AB1-S1-001'],
-      ['Pole B', 'AB1-S1-002'],
-      ['Pole C', 'AB1-S1-003'],
+      ['Pole A', 'FDT-AB1-S01-001'],
+      ['Pole B', 'FDT-AB1-S01-002'],
+      ['Pole C', 'FDT-AB1-S01-003'],
     ]
   );
 
   const output = result.outputBuffer.toString('utf8');
-  assert.deepEqual(readPoleNames(output), ['AB1-S1-003', 'AB1-S1-001', 'AB1-S1-002']);
+  assert.deepEqual(readPoleNames(output), [
+    'FDT-AB1-S01-003',
+    'FDT-AB1-S01-001',
+    'FDT-AB1-S01-002',
+  ]);
   assert.match(output, /<name>Existing Pole<\/name>/);
 });
 
@@ -96,8 +100,8 @@ test('preserves non-KML assets in a KMZ archive', async () => {
 
   assert.equal(await outputZip.file('icons/pole.png').async('string'), 'asset');
   assert.deepEqual(readPoleNames(await outputZip.file('doc.kml').async('string')), [
-    'AB1-S1-003',
-    'AB1-S1-001',
-    'AB1-S1-002',
+    'FDT-AB1-S01-003',
+    'FDT-AB1-S01-001',
+    'FDT-AB1-S01-002',
   ]);
 });

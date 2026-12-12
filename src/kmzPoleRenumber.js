@@ -48,27 +48,27 @@ function isNewPoleFolder(name) {
 }
 
 function extractLineCode(cable, index) {
-  if (cable.line && cable.line !== 'MAIN') {
-    const lineLabel = cable.line.replace(/^(?:LINE|SEGMENT|SEG)\s*[-_: ]*/i, '');
-    const code = normalizeCode(lineLabel);
-    if (code) return code;
-  }
-
+  const lineLabel = cable.line && cable.line !== 'MAIN'
+    ? cable.line.replace(/^(?:LINE|SEGMENT|SEG)\s*[-_: ]*/i, '')
+    : '';
   const cableName = cable.name || '';
-  const segmentMatch = cableName.match(/(?:^|[-_\s])(S\d{1,3})(?:[-_\s]|$)/i);
-  if (segmentMatch) return segmentMatch[1].toUpperCase();
+  const segmentMatch =
+    lineLabel.match(/(?:^|[-_\s])(S\d{1,3})(?:[-_\s]|$)/i) ||
+    cableName.match(/(?:^|[-_\s])(S\d{1,3})(?:[-_\s]|$)/i);
+  if (segmentMatch) {
+    const segmentNumber = Number(segmentMatch[1].slice(1));
+    return `S${String(segmentNumber).padStart(2, '0')}`;
+  }
 
   const lineMatch = cableName.match(/\bLINE[\s_-]*([A-Z0-9]+)/i);
   if (lineMatch) return normalizeCode(lineMatch[1]);
 
-  return normalizeCode(cableName) || `LINE-${String(index + 1).padStart(2, '0')}`;
+  return normalizeCode(lineLabel || cableName) || `LINE-${String(index + 1).padStart(2, '0')}`;
 }
 
 function extractFdtCode(name, index) {
-  const withoutPrefix = String(name || '')
-    .replace(/^\s*\[?\s*FDT\s*\]?\s*/i, '')
-    .replace(/^[-_:#\s]+/, '');
-  return normalizeCode(withoutPrefix || name) || `FDT-${String(index + 1).padStart(2, '0')}`;
+  const code = normalizeCode(name);
+  return code && code !== 'FDT' ? code : `FDT-${String(index + 1).padStart(2, '0')}`;
 }
 
 function collectNetworkMarkers(root) {
