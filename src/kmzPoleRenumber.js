@@ -27,6 +27,36 @@ function getElementText(parent, tagName) {
   return element ? (element.textContent || '').trim() : '';
 }
 
+function collectSlingWires(root) {
+  const slingWires = [];
+
+  function walk(folder, insideSlingFolder = false) {
+    const folderName = getElementText(folder, 'name');
+    const inSlingFolder = insideSlingFolder || /\bSLING\b/i.test(folderName);
+    if (inSlingFolder) {
+      for (const placemark of getDirectChildren(folder, 'Placemark')) {
+        const lineStrings = Array.from(placemark.getElementsByTagName('LineString'))
+          .map((lineString) => parseCoords(getElementText(lineString, 'coordinates')))
+          .filter((points) => points.length >= 2);
+        if (lineStrings.length > 0) {
+          slingWires.push({
+            placemark,
+            name: getElementText(placemark, 'name'),
+            lineStrings,
+          });
+        }
+      }
+    }
+
+    for (const child of getDirectChildren(folder, 'Folder')) {
+      walk(child, inSlingFolder);
+    }
+  }
+
+  walk(root);
+  return slingWires;
+}
+
 function normalizeCode(value) {
   return String(value || '')
     .trim()
@@ -209,6 +239,7 @@ async function renumberNewPoles(buffer, filename = 'input.kmz', options = {}) {
   if (!root) throw new Error('Struktur KML tidak valid.');
 
   const { fdts, poles } = collectNetworkMarkers(root);
+  const slingWires = collectSlingWires(root);
   const cables = parsedKmz.cables.filter((cable) => cable.pts.length >= 2);
   if (poles.length === 0) {
     throw new Error('Tidak ditemukan pole di dalam folder NEW POLE atau EXT. POLE.');
@@ -283,12 +314,33 @@ async function renumberNewPoles(buffer, filename = 'input.kmz', options = {}) {
     a.chainageMeters - b.chainageMeters
   );
 
+  const slingWiresByPole = new Map();
+  for (const slingWire of slingWires) {
+    let bestMatch = null;
+    for (const item of assigned) {
+      for (const linePoints of slingWire.lineStrings) {
+        const projection = pointToLineProj(item.pole.coord, linePoints);
+        if (!bestMatch || projection.dist < bestMatch.distanceMeters) {
+          bestMatch = { item, distanceMeters: projection.dist };
+        }
+      }
+    }
+    if (!bestMatch || bestMatch.distanceMeters > toleranceMeters) continue;
+    const polePlacemark = bestMatch.item.pole.placemark;
+    const matchedWires = slingWiresByPole.get(polePlacemark) || [];
+    matchedWires.push(slingWire.name || '(Tanpa Nama)');
+    slingWiresByPole.set(polePlacemark, matchedWires);
+  }
+
   const results = [];
   let renumberedCount = 0;
   const sequenceByType = { new: 0, ext: 0 };
   for (const item of assigned) {
-    const number = ++sequenceByType[item.pole.poleType];
-    const padding = item.pole.poleType === 'ext' ? 2 : 3;
+    const poleSlingWires = slingWiresByPole.get(item.pole.placemark) || [];
+    const hasSlingWire = poleSlingWires.length > 0;
+    const numberingType = item.pole.poleType === 'new' || hasSlingWire ? 'new' : 'ext';
+    const number = ++sequenceByType[numberingType];
+    const padding = numberingType === 'ext' ? 2 : 3;
     const newName = `${item.fdtCode}-${item.lineCode}-${String(number).padStart(padding, '0')}`;
     const oldName = item.pole.name || '(Tanpa Nama)';
     const changed = oldName !== newName;
@@ -302,6 +354,8 @@ async function renumberNewPoles(buffer, filename = 'input.kmz', options = {}) {
       fdtCode: item.fdtCode,
       lineCode: item.lineCode,
       poleType: item.pole.poleType,
+      hasSlingWire,
+      slingWires: poleSlingWires,
       chainageMeters: Math.round(item.chainageMeters * 10) / 10,
       distanceMeters: Math.round(item.distanceMeters * 100) / 100,
       changed,
@@ -324,6 +378,8 @@ async function renumberNewPoles(buffer, filename = 'input.kmz', options = {}) {
       unmatchedCount: unmatched.length,
       fdtCount: fdts.length,
       lineCount: new Set(routes.map((route) => `${route.fdtCode}\u0000${route.lineCode}`)).size,
+      totalSlingWires: slingWires.length,
+      slingPoleCount: slingWiresByPole.size,
       toleranceMeters,
     },
     results,

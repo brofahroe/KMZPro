@@ -2695,6 +2695,7 @@
                   <th>NO</th>
                   <th>NAMA POLE</th>
                   <th>JENIS</th>
+                  <th>SLING WIRE</th>
                   <th>FDT</th>
                   <th>LINE</th>
                   <th>HASIL PENOMORAN</th>
@@ -2801,7 +2802,7 @@
 
         <div class="guide-card" style="margin-top:16px;">
           <h3>🔢 Penomoran Ulang Pole</h3>
-          <p>Di bagian Alat pada tab ini, unggah KMZ/KML yang memiliki folder <span class="guide-code">NEW POLE</span> dan/atau <span class="guide-code">EXISTING POLE / EXT. POLE</span>, FDT, serta jalur kabel. Nomor NEW POLE berformat tiga digit mulai <span class="guide-code">001</span>, sedangkan EXT. POLE memakai urutan terpisah dua digit mulai <span class="guide-code">01</span>. Keduanya berurutan dari segmen S01 sampai S04 dan berlanjut ke FDT berikutnya. Pole di luar toleransi tidak diubah dan dilaporkan pada preview.</p>
+          <p>Di bagian Alat pada tab ini, unggah KMZ/KML yang memiliki folder <span class="guide-code">NEW POLE</span> dan/atau <span class="guide-code">EXISTING POLE / EXT. POLE</span>, FDT, serta jalur kabel. Nomor NEW POLE berformat tiga digit mulai <span class="guide-code">001</span>, sedangkan EXT. POLE memakai urutan terpisah dua digit mulai <span class="guide-code">01</span>. Pole yang memiliki Sling Wire mengikuti urutan NEW POLE. Penomoran berlanjut dari segmen S01 sampai S04 dan ke FDT berikutnya. Pole di luar toleransi tidak diubah dan dilaporkan pada preview.</p>
         </div>
 
         <div class="guide-footer">
@@ -5298,7 +5299,12 @@
         const values = [
           index + 1,
           item.poleId,
-          item.poleType === 'ext' ? 'EXT. POLE' : 'NEW POLE',
+          item.hasSlingWire
+            ? `${item.poleType === 'ext' ? 'EXT. POLE' : 'NEW POLE'} (urutan NEW)`
+            : item.poleType === 'ext'
+              ? 'EXT. POLE'
+              : 'NEW POLE',
+          item.slingWires.join(', ') || '-',
           item.fdtCode,
           item.lineCode,
           item.newPoleId,
@@ -5307,17 +5313,18 @@
         for (let columnIndex = 0; columnIndex < values.length; columnIndex++) {
           const cell = document.createElement('td');
           cell.textContent = values[columnIndex];
-          if (columnIndex === 6) cell.className = 'num';
+          if (columnIndex === 7) cell.className = 'num';
           row.appendChild(cell);
         }
         renumberTableBody.appendChild(row);
       }
-      if (data.results.length === 0) renderEmptyState(renumberTableBody, 7);
+      if (data.results.length === 0) renderEmptyState(renumberTableBody, 8);
 
       renumberUnmatched.classList.toggle('hidden', data.unmatched.length === 0);
       renumberUnmatched.textContent = data.unmatched.length
         ? `Pole tidak dinomori karena tidak cocok: ${data.unmatched.map((item) => `${item.poleId} (${item.poleType === 'ext' ? 'EXT. POLE' : 'NEW POLE'}; ${item.reason})`).join('; ')}`
         : '';
+
     }
 
     btnRenumberPreview.addEventListener('click', async () => {

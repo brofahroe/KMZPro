@@ -4,7 +4,11 @@ const JSZip = require('jszip');
 const { DOMParser } = require('@xmldom/xmldom');
 const { renumberNewPoles } = require('../src/kmzPoleRenumber');
 
-function buildKml({ includeUnmatchedPole = false, includeExtPoles = false } = {}) {
+function buildKml({
+  includeUnmatchedPole = false,
+  includeExtPoles = false,
+  includeSlingWire = false,
+} = {}) {
   const unmatchedPole = includeUnmatchedPole
     ? '<Placemark><name>Far Pole</name><Point><coordinates>0.01,0,0</coordinates></Point></Placemark>'
     : '';
@@ -14,6 +18,9 @@ function buildKml({ includeUnmatchedPole = false, includeExtPoles = false } = {}
         <Placemark><name>Old EXT 1</name><Point><coordinates>0.0004,0,0</coordinates></Point></Placemark>
         <Placemark><name>Old EXT 2</name><Point><coordinates>0.0008,0,0</coordinates></Point></Placemark>
       </Folder>`
+    : '';
+  const slingWire = includeSlingWire
+    ? `<Folder><name>EXISTING POLE 7-4</name><Placemark><name>Ext Pole Sling</name><Point><coordinates>0.0009,0,0</coordinates></Point></Placemark></Folder><Folder><name>SLING WIRE</name><Placemark><name>SW-177m</name><LineString><coordinates>0.00089,0.00001,0 0.00091,0.00001,0</coordinates></LineString></Placemark></Folder>`
     : '';
   return `<?xml version="1.0" encoding="UTF-8"?>
     <kml xmlns="http://www.opengis.net/kml/2.2">
@@ -36,6 +43,7 @@ function buildKml({ includeUnmatchedPole = false, includeExtPoles = false } = {}
             ${unmatchedPole}
           </Folder>
           ${extPoles}
+          ${slingWire}
         </Folder>
       </Document>
     </kml>`;
@@ -137,6 +145,22 @@ test('numbers EXT poles with a separate sequence starting at 01', async () => {
   assert.equal(numberedByPole.get('Old EXT 2').newPoleId, 'FDT-AB1-S01-02');
   assert.equal(numberedByPole.get('Old EXT 1').poleType, 'ext');
   assert.match(result.outputBuffer.toString('utf8'), /<name>FDT-AB1-S01-01<\/name>/);
+});
+
+test('numbers an EXT pole with Sling Wire in the NEW POLE sequence without renaming the wire', async () => {
+  const result = await renumberNewPoles(
+    Buffer.from(buildKml({ includeSlingWire: true })),
+    'sample.kml'
+  );
+  const slingPole = result.results.find((item) => item.poleId === 'Ext Pole Sling');
+
+  assert.equal(slingPole.newPoleId, 'FDT-AB1-S01-004');
+  assert.equal(slingPole.poleType, 'ext');
+  assert.equal(slingPole.hasSlingWire, true);
+  assert.deepEqual(slingPole.slingWires, ['SW-177m']);
+  const output = result.outputBuffer.toString('utf8');
+  assert.match(output, /<name>FDT-AB1-S01-004<\/name>/);
+  assert.match(output, /<name>SW-177m<\/name>/);
 });
 
 test('keeps poles outside the snap tolerance unchanged and reports them', async () => {
