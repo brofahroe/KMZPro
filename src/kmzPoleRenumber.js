@@ -47,6 +47,13 @@ function isNewPoleFolder(name) {
   return /^\s*\[?\s*NEW\s+POLE\b/i.test(name);
 }
 
+function isExtPoleFolder(name) {
+  return (
+    /^\s*\[?\s*EXT\.?\s*POLE\b/i.test(name) ||
+    /^\s*\[?\s*EXISTING\s+POLE\b/i.test(name) && /\b7-4\b/i.test(name)
+  );
+}
+
 function extractLineCode(cable, index) {
   const lineLabel = cable.line && cable.line !== 'MAIN'
     ? cable.line.replace(/^(?:LINE|SEGMENT|SEG)\s*[-_: ]*/i, '')
@@ -75,10 +82,14 @@ function collectNetworkMarkers(root) {
   const fdts = [];
   const poles = [];
 
-  function walk(folder, parentLine = 'MAIN', insideNewPole = false) {
+  function walk(folder, parentLine = 'MAIN', inheritedPoleType = null) {
     const folderName = getElementText(folder, 'name');
     const line = isLineFolder(folderName) ? folderName : parentLine;
-    const inNewPole = insideNewPole || isNewPoleFolder(folderName);
+    const poleType = isNewPoleFolder(folderName)
+      ? 'new'
+      : isExtPoleFolder(folderName)
+        ? 'ext'
+        : inheritedPoleType;
 
     if (isFdtFolder(folderName)) {
       for (const placemark of getDirectChildren(folder, 'Placemark')) {
@@ -95,7 +106,7 @@ function collectNetworkMarkers(root) {
       }
     }
 
-    if (inNewPole) {
+    if (poleType) {
       for (const placemark of getDirectChildren(folder, 'Placemark')) {
         const point = getDirectChild(placemark, 'Point');
         const coordinates = getElementText(point, 'coordinates');
@@ -105,6 +116,7 @@ function collectNetworkMarkers(root) {
             placemark,
             name: getElementText(placemark, 'name'),
             folder: folderName,
+            poleType,
             line,
             coord,
           });
@@ -113,7 +125,7 @@ function collectNetworkMarkers(root) {
     }
 
     for (const child of getDirectChildren(folder, 'Folder')) {
-      walk(child, line, inNewPole);
+      walk(child, line, poleType);
     }
   }
 
@@ -199,7 +211,7 @@ async function renumberNewPoles(buffer, filename = 'input.kmz', options = {}) {
   const { fdts, poles } = collectNetworkMarkers(root);
   const cables = parsedKmz.cables.filter((cable) => cable.pts.length >= 2);
   if (poles.length === 0) {
-    throw new Error('Tidak ditemukan pole di dalam folder NEW POLE.');
+    throw new Error('Tidak ditemukan pole di dalam folder NEW POLE atau EXT. POLE.');
   }
   if (cables.length === 0) {
     throw new Error('Tidak ditemukan jalur kabel (LineString) di dalam file KMZ/KML.');
@@ -242,6 +254,7 @@ async function renumberNewPoles(buffer, filename = 'input.kmz', options = {}) {
       unmatched.push({
         poleId: pole.name || '(Tanpa Nama)',
         folder: pole.folder,
+        poleType: pole.poleType,
         lineCode: pole.line === 'MAIN' ? '' : extractLineCode({ line: pole.line }, 0),
         distanceMeters: best ? Math.round(best.projection.dist * 100) / 100 : null,
         reason: best
@@ -272,10 +285,11 @@ async function renumberNewPoles(buffer, filename = 'input.kmz', options = {}) {
 
   const results = [];
   let renumberedCount = 0;
-  let number = 0;
+  const sequenceByType = { new: 0, ext: 0 };
   for (const item of assigned) {
-    number++;
-    const newName = `${item.fdtCode}-${item.lineCode}-${String(number).padStart(3, '0')}`;
+    const number = ++sequenceByType[item.pole.poleType];
+    const padding = item.pole.poleType === 'ext' ? 2 : 3;
+    const newName = `${item.fdtCode}-${item.lineCode}-${String(number).padStart(padding, '0')}`;
     const oldName = item.pole.name || '(Tanpa Nama)';
     const changed = oldName !== newName;
     if (changed) {
@@ -287,6 +301,7 @@ async function renumberNewPoles(buffer, filename = 'input.kmz', options = {}) {
       newPoleId: newName,
       fdtCode: item.fdtCode,
       lineCode: item.lineCode,
+      poleType: item.pole.poleType,
       chainageMeters: Math.round(item.chainageMeters * 10) / 10,
       distanceMeters: Math.round(item.distanceMeters * 100) / 100,
       changed,
@@ -302,7 +317,8 @@ async function renumberNewPoles(buffer, filename = 'input.kmz', options = {}) {
 
   return {
     summary: {
-      totalNewPoles: poles.length,
+      totalNewPoles: poles.filter((pole) => pole.poleType === 'new').length,
+      totalExtPoles: poles.filter((pole) => pole.poleType === 'ext').length,
       renumberedCount,
       alreadyCorrectCount: assigned.length - renumberedCount,
       unmatchedCount: unmatched.length,

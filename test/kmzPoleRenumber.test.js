@@ -4,9 +4,16 @@ const JSZip = require('jszip');
 const { DOMParser } = require('@xmldom/xmldom');
 const { renumberNewPoles } = require('../src/kmzPoleRenumber');
 
-function buildKml({ includeUnmatchedPole = false } = {}) {
+function buildKml({ includeUnmatchedPole = false, includeExtPoles = false } = {}) {
   const unmatchedPole = includeUnmatchedPole
     ? '<Placemark><name>Far Pole</name><Point><coordinates>0.01,0,0</coordinates></Point></Placemark>'
+    : '';
+  const extPoles = includeExtPoles
+    ? `<Folder>
+        <name>EXISTING POLE 7-4</name>
+        <Placemark><name>Old EXT 1</name><Point><coordinates>0.0004,0,0</coordinates></Point></Placemark>
+        <Placemark><name>Old EXT 2</name><Point><coordinates>0.0008,0,0</coordinates></Point></Placemark>
+      </Folder>`
     : '';
   return `<?xml version="1.0" encoding="UTF-8"?>
     <kml xmlns="http://www.opengis.net/kml/2.2">
@@ -28,10 +35,7 @@ function buildKml({ includeUnmatchedPole = false } = {}) {
             <Placemark><name>Pole B</name><Point><coordinates>0.0005,0,0</coordinates></Point></Placemark>
             ${unmatchedPole}
           </Folder>
-          <Folder>
-            <name>EXISTING POLE 7-4</name>
-            <Placemark><name>Existing Pole</name><Point><coordinates>0.0001,0,0</coordinates></Point></Placemark>
-          </Folder>
+          ${extPoles}
         </Folder>
       </Document>
     </kml>`;
@@ -103,7 +107,6 @@ test('renumbers NEW POLE placemarks in cable order starting from the FDT', async
     'FDT-AB1-S01-001',
     'FDT-AB1-S01-002',
   ]);
-  assert.match(output, /<name>Existing Pole<\/name>/);
 });
 
 test('continues numbering through segments S01-S04 and subsequent FDTs', async () => {
@@ -118,6 +121,22 @@ test('continues numbering through segments S01-S04 and subsequent FDTs', async (
       return `${fdt}-${segment}-${poleNumber}`;
     })
   );
+});
+
+test('numbers EXT poles with a separate sequence starting at 01', async () => {
+  const result = await renumberNewPoles(
+    Buffer.from(buildKml({ includeExtPoles: true })),
+    'sample.kml'
+  );
+  const numberedByPole = new Map(result.results.map((item) => [item.poleId, item]));
+
+  assert.equal(result.summary.totalNewPoles, 3);
+  assert.equal(result.summary.totalExtPoles, 2);
+  assert.equal(numberedByPole.get('Pole A').newPoleId, 'FDT-AB1-S01-001');
+  assert.equal(numberedByPole.get('Old EXT 1').newPoleId, 'FDT-AB1-S01-01');
+  assert.equal(numberedByPole.get('Old EXT 2').newPoleId, 'FDT-AB1-S01-02');
+  assert.equal(numberedByPole.get('Old EXT 1').poleType, 'ext');
+  assert.match(result.outputBuffer.toString('utf8'), /<name>FDT-AB1-S01-01<\/name>/);
 });
 
 test('keeps poles outside the snap tolerance unchanged and reports them', async () => {

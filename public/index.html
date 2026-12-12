@@ -2657,16 +2657,16 @@
 
       <div class="card" style="margin-top:16px;">
         <div style="margin-bottom:14px;">
-          <h2 style="font-size:1.15rem;">Penomoran Ulang Pole di NEW POLE</h2>
+          <h2 style="font-size:1.15rem;">Penomoran Ulang NEW POLE / EXT. POLE</h2>
           <p style="font-size:0.85rem; color:var(--muted);">
-            Nomori pole mengikuti jalur kabel dari FDT pertama dengan format
-            <strong>[kode FDT]-[kode line]-[nomor pole]</strong>. Nomor berlanjut dari
-            segmen S01 sampai S04 dan terus ke FDT berikutnya.
+            Nomori pole mengikuti jalur kabel dari FDT pertama. NEW POLE mulai dari
+            <strong>001</strong>, EXT. POLE memakai urutan terpisah mulai <strong>01</strong>;
+            keduanya berlanjut dari segmen S01 sampai S04 dan ke FDT berikutnya.
           </p>
         </div>
         <div class="upload-grid" style="margin-bottom:16px;">
           <div id="renumberKmzDropzone" class="dropzone" style="padding:24px 16px;">
-            <div>📂 <strong>KMZ/KML yang berisi NEW POLE dan jalur kabel</strong></div>
+            <div>📂 <strong>KMZ/KML yang berisi NEW POLE / EXT. POLE dan jalur kabel</strong></div>
             <div style="font-size:0.8rem; color:var(--muted);">Tarik &amp; lepaskan atau klik untuk memilih</div>
             <div id="renumberKmzName" class="file-name"></div>
             <span class="dropzone-check" style="display:none; color:var(--success); font-size:1.2rem; margin-top:4px;">✓ File dimuat</span>
@@ -2694,6 +2694,7 @@
                 <tr>
                   <th>NO</th>
                   <th>NAMA POLE</th>
+                  <th>JENIS</th>
                   <th>FDT</th>
                   <th>LINE</th>
                   <th>HASIL PENOMORAN</th>
@@ -2800,7 +2801,7 @@
 
         <div class="guide-card" style="margin-top:16px;">
           <h3>🔢 Penomoran Ulang Pole</h3>
-          <p>Di bagian Alat pada tab ini, unggah KMZ/KML yang memiliki folder <span class="guide-code">NEW POLE</span>, FDT, dan jalur kabel. Atur toleransi jarak, pilih <strong>Preview Penomoran</strong> untuk memeriksa kode dan urutan mulai dari nomor terkecil di segmen S01, berlanjut ke S02–S04, lalu terus ke FDT berikutnya. Pole di luar toleransi tidak diubah dan dilaporkan pada preview.</p>
+          <p>Di bagian Alat pada tab ini, unggah KMZ/KML yang memiliki folder <span class="guide-code">NEW POLE</span> dan/atau <span class="guide-code">EXISTING POLE / EXT. POLE</span>, FDT, serta jalur kabel. Nomor NEW POLE berformat tiga digit mulai <span class="guide-code">001</span>, sedangkan EXT. POLE memakai urutan terpisah dua digit mulai <span class="guide-code">01</span>. Keduanya berurutan dari segmen S01 sampai S04 dan berlanjut ke FDT berikutnya. Pole di luar toleransi tidak diubah dan dilaporkan pada preview.</p>
         </div>
 
         <div class="guide-footer">
@@ -5279,12 +5280,16 @@
       renumberResultSection.classList.remove('hidden');
       const summary = data.summary;
       renumberKpiGrid.innerHTML = [
-        { label: 'Total Pole NEW', value: summary.totalNewPoles },
+        {
+          label: 'Total Pole',
+          value: summary.totalNewPoles + summary.totalExtPoles,
+          sub: `NEW ${summary.totalNewPoles} · EXT ${summary.totalExtPoles}`,
+        },
         { label: 'Dinomerkan', value: summary.renumberedCount },
         { label: 'Sudah Sesuai', value: summary.alreadyCorrectCount },
         { label: 'Di luar toleransi', value: summary.unmatchedCount },
       ]
-        .map((item) => `<div class="kpi"><div class="label">${item.label}</div><div class="value">${item.value}</div><div class="sub">toleransi ≤ ${summary.toleranceMeters} m</div></div>`)
+        .map((item) => `<div class="kpi"><div class="label">${item.label}</div><div class="value">${item.value}</div><div class="sub">${item.sub || `toleransi ≤ ${summary.toleranceMeters} m`}</div></div>`)
         .join('');
 
       renumberTableBody.replaceChildren();
@@ -5293,6 +5298,7 @@
         const values = [
           index + 1,
           item.poleId,
+          item.poleType === 'ext' ? 'EXT. POLE' : 'NEW POLE',
           item.fdtCode,
           item.lineCode,
           item.newPoleId,
@@ -5301,16 +5307,16 @@
         for (let columnIndex = 0; columnIndex < values.length; columnIndex++) {
           const cell = document.createElement('td');
           cell.textContent = values[columnIndex];
-          if (columnIndex === 5) cell.className = 'num';
+          if (columnIndex === 6) cell.className = 'num';
           row.appendChild(cell);
         }
         renumberTableBody.appendChild(row);
       }
-      if (data.results.length === 0) renderEmptyState(renumberTableBody, 6);
+      if (data.results.length === 0) renderEmptyState(renumberTableBody, 7);
 
       renumberUnmatched.classList.toggle('hidden', data.unmatched.length === 0);
       renumberUnmatched.textContent = data.unmatched.length
-        ? `Pole tidak dinomori karena tidak cocok: ${data.unmatched.map((item) => `${item.poleId} (${item.reason})`).join('; ')}`
+        ? `Pole tidak dinomori karena tidak cocok: ${data.unmatched.map((item) => `${item.poleId} (${item.poleType === 'ext' ? 'EXT. POLE' : 'NEW POLE'}; ${item.reason})`).join('; ')}`
         : '';
     }
 
