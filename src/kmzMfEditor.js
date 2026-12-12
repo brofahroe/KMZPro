@@ -103,13 +103,13 @@ function extractAllLineStrings(kmlText, excludeBoundaryAndDrop = false) {
 }
 
 /**
- * Find first styleUrl used inside any NEW POLE 7-4 folder.
+ * Find the first styleUrl used in the selected destination pole folder.
  */
-function findExisting74StyleUrl(rootDoc) {
+function findExisting74StyleUrl(rootDoc, targetFolderName) {
   const folders = rootDoc.getElementsByTagName('Folder');
   for (let i = 0; i < folders.length; i++) {
     const name = getElementText(folders[i], 'name');
-    if (/^NEW\s+POLE\s+7-4$/i.test(name)) {
+    if (name.toUpperCase() === targetFolderName.toUpperCase()) {
       const pms = getDirectChildren(folders[i], 'Placemark');
       for (const pm of pms) {
         const sUrl = getElementText(pm, 'styleUrl');
@@ -224,6 +224,10 @@ async function editKmzForMf(baseBuffer, baseFilename, refInput, maybeRefFilename
   const overrideColor = Boolean(options.overrideColor);
   const customHexColor =
     options.poleColor || (mode === 'mf_to_white' ? '#ffffff' : '#ef4444');
+  const targetPoleFolder =
+    options.targetPoleFolder === 'EXISTING POLE 7-4'
+      ? 'EXISTING POLE 7-4'
+      : 'NEW POLE 7-4';
 
   const baseExtracted = await extractKmlFromBuffer(baseBuffer, baseFilename);
 
@@ -369,7 +373,9 @@ async function editKmzForMf(baseBuffer, baseFilename, refInput, maybeRefFilename
       }
     }
   } else {
-    targetStyleUrl = overrideColor ? null : findExisting74StyleUrl(xmlDoc);
+    targetStyleUrl = overrideColor
+      ? null
+      : findExisting74StyleUrl(xmlDoc, targetPoleFolder);
     if (!targetStyleUrl) {
       const customStyleId = 'kmzpro_pole_7_4';
       ensureCustomStyle(
@@ -413,35 +419,35 @@ async function editKmzForMf(baseBuffer, baseFilename, refInput, maybeRefFilename
         if (minDist <= toleranceMeters) {
           const poleId = getElementText(pm, 'name') || '(Tanpa Nama)';
 
-          // Find or create sibling NEW POLE 7-4 folder
-          let target74Folder = null;
+          // Find or create the selected sibling 7-4 pole folder.
+          let targetPoleFolderEl = null;
           const siblingFolders = getDirectChildren(parentFolder, 'Folder');
           for (const sib of siblingFolders) {
-            if (/^NEW\s+POLE\s+7-4$/i.test(getElementText(sib, 'name'))) {
-              target74Folder = sib;
+            if (getElementText(sib, 'name').toUpperCase() === targetPoleFolder) {
+              targetPoleFolderEl = sib;
               break;
             }
           }
-          if (!target74Folder) {
-            target74Folder = xmlDoc.createElement('Folder');
+          if (!targetPoleFolderEl) {
+            targetPoleFolderEl = xmlDoc.createElement('Folder');
             const nameEl = xmlDoc.createElement('name');
-            nameEl.textContent = 'NEW POLE 7-4';
-            target74Folder.appendChild(nameEl);
-            parentFolder.appendChild(target74Folder);
+            nameEl.textContent = targetPoleFolder;
+            targetPoleFolderEl.appendChild(nameEl);
+            parentFolder.appendChild(targetPoleFolderEl);
           }
 
           // Update styleUrl (removing any overriding inline Style)
           applyStyleUrlToPlacemark(xmlDoc, pm, targetStyleUrl);
 
-          // Move placemark to NEW POLE 7-4
+          // Move the placemark into the selected destination folder.
           folder.removeChild(pm);
-          target74Folder.appendChild(pm);
+          targetPoleFolderEl.appendChild(pm);
 
           changes.push({
             poleId,
             line: parentLineName,
             fromFolder: folderName,
-            toFolder: 'NEW POLE 7-4',
+            toFolder: targetPoleFolder,
             distanceMeters: Math.round(minDist * 100) / 100,
           });
         }
@@ -467,6 +473,7 @@ async function editKmzForMf(baseBuffer, baseFilename, refInput, maybeRefFilename
       changedCount: changes.length,
       unchangedCount: totalCandidatePoles - changes.length,
       targetStyleUrl,
+      targetPoleFolder: mode === 'upgrade_to_4' ? targetPoleFolder : null,
       poleColor: customHexColor,
       toleranceMeters,
     },

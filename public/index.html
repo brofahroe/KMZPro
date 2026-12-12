@@ -2607,6 +2607,13 @@
             <label id="mfToleranceLabel" for="mfTolerance">Toleransi Jarak ke Jalur MF (meter)</label>
             <input type="number" id="mfTolerance" value="5" min="0.5" max="100" step="0.5" />
           </div>
+          <div id="mfTargetPoleFolderWrap" class="form-group" style="margin-bottom:0;">
+            <label for="mfTargetPoleFolder">Tujuan Upgrade Pole 4"</label>
+            <select id="mfTargetPoleFolder">
+              <option value="NEW POLE 7-4">NEW POLE 7-4</option>
+              <option value="EXISTING POLE 7-4">EXISTING POLE 7-4 (EXT. POLE)</option>
+            </select>
+          </div>
           <div class="form-group" style="margin-bottom:0;">
             <label id="mfColorLabel">Warna Pole 4" (jika folder 7-4 kosong / override)</label>
             <div style="display:flex; align-items:center; gap:10px;">
@@ -2722,7 +2729,7 @@
             <ul class="guide-list">
               <li>
                 <strong>Mode 1 — Cluster + Jalur MF → Upgrade Pole 4":</strong><br />
-                Memindahkan tiang <span class="guide-code">NEW POLE 7-2.5</span> dan <span class="guide-code">NEW POLE 7-3</span> pada KMZ Cluster yang dilalui jalur kabel MF (jarak ≤ toleransi) ke folder <span class="guide-code">NEW POLE 7-4</span> serta menyesuaikan style/warnanya. Output: <span class="guide-code">*_EDITED_MF.kmz</span>.
+                Memindahkan tiang <span class="guide-code">NEW POLE 7-2.5</span> dan <span class="guide-code">NEW POLE 7-3</span> pada KMZ Cluster yang dilalui jalur kabel MF (jarak ≤ toleransi) ke folder tujuan <span class="guide-code">NEW POLE 7-4</span> atau <span class="guide-code">EXISTING POLE 7-4 (EXT. POLE)</span> sesuai pilihan, serta menyesuaikan style/warnanya. Output: <span class="guide-code">*_EDITED_MF.kmz</span>.
               </li>
               <li>
                 <strong>Mode 2 — Pole MF + KMZ Cluster → Pole Putih (Bersilangan):</strong><br />
@@ -2735,7 +2742,7 @@
             <h3>⚙️ Penjelasan Parameter</h3>
             <ul class="guide-list">
               <li><strong>Toleransi Jarak (meter)</strong> (default <span class="guide-code">5 m</span>): Jarak tegak lurus maksimum antara titik tiang dan garis <span class="guide-code">LineString</span> pembanding agar tiang dianggap dilalui/bersilangan.</li>
-              <li><strong>Warna Pole &amp; "Paksa pakai warna ini":</strong> Pada Mode 1, sistem otomatis menyalin style dari folder <span class="guide-code">NEW POLE 7-4</span> yang sudah ada. Warna pemilih hanya dipakai jika folder 7-4 kosong atau jika checkbox <strong>Paksa pakai warna ini</strong> dicentang. Pada Mode 2, warna yang dipilih selalu diterapkan.</li>
+              <li><strong>Tujuan Upgrade &amp; warna:</strong> Pada Mode 1, pilih folder <span class="guide-code">NEW POLE 7-4</span> atau <span class="guide-code">EXISTING POLE 7-4 (EXT. POLE)</span>. Sistem menyalin style dari folder tujuan yang sudah ada. Warna pemilih hanya dipakai jika folder tujuan belum memiliki style atau jika checkbox <strong>Paksa pakai warna ini</strong> dicentang. Pada Mode 2, warna yang dipilih selalu diterapkan.</li>
               <li><strong>Pakai KMZ dari Tab 1:</strong> Pintasan untuk langsung memakai file KMZ dari Tab 1 sebagai <em>KMZ Awal</em> (kotak 1).</li>
             </ul>
           </div>
@@ -4964,6 +4971,8 @@
     const mfKmzTitle = document.getElementById('mfKmzTitle');
     const mfKmzHint = document.getElementById('mfKmzHint');
     const mfToleranceLabel = document.getElementById('mfToleranceLabel');
+    const mfTargetPoleFolderWrap = document.getElementById('mfTargetPoleFolderWrap');
+    const mfTargetPoleFolderEl = document.getElementById('mfTargetPoleFolder');
     const mfColorLabel = document.getElementById('mfColorLabel');
     const mfPoleColorEl = document.getElementById('mfPoleColor');
     const mfOverrideWrap = document.getElementById('mfOverrideWrap');
@@ -5000,6 +5009,7 @@
         mfModeTitle.textContent = 'Edit KMZ — Pole MF Bersilangan Cluster → Folder POLE CLUSTER (Putih)';
         mfModeDesc.textContent =
           'KMZ awal berisi pole Main Feeder (MF) dan input kedua adalah KMZ Cluster. Pole MF yang bersilangan dengan jalur kabel Cluster (≤ toleransi jarak) dipindah ke folder POLE CLUSTER dan diubah warnanya menjadi putih.';
+        mfTargetPoleFolderWrap.style.display = 'none';
         baseKmzTitle.innerHTML = '📂 <strong>1. KMZ Awal (Pole MF)</strong> (.kmz / .kml)';
         baseKmzHint.textContent = 'File KMZ Main Feeder berisi pole yang akan diubah warnanya';
         mfKmzTitle.innerHTML = '🗺️ <strong>2. KMZ Cluster</strong> (.kmz / .kml)';
@@ -5016,7 +5026,8 @@
       } else {
         mfModeTitle.textContent = 'Edit KMZ — Upgrade Pole 2.5" & 3" ke 4" (Jalur MF)';
         mfModeDesc.textContent =
-          'Pole NEW 7-2.5 dan NEW 7-3 yang dilalui jalur kabel MF (≤ toleransi jarak) dipindah ke folder NEW POLE 7-4 dan disesuaikan warna/style-nya.';
+          `Pole NEW 7-2.5 dan NEW 7-3 yang dilalui jalur kabel MF (≤ toleransi jarak) dipindah ke folder ${mfTargetPoleFolderEl.value} dan disesuaikan warna/style-nya.`;
+        mfTargetPoleFolderWrap.style.display = '';
         baseKmzTitle.innerHTML = '📂 <strong>1. KMZ Awal (Cluster)</strong> (.kmz / .kml)';
         baseKmzHint.textContent = 'Tarik & lepaskan atau klik untuk memilih';
         mfKmzTitle.innerHTML = '🧵 <strong>2. KMZ Jalur MF</strong> (.kmz / .kml)';
@@ -5042,6 +5053,14 @@
 
     btnModeUpgrade4.addEventListener('click', () => applyEditKmzMode('upgrade_to_4'));
     btnModeMfWhite.addEventListener('click', () => applyEditKmzMode('mf_to_white'));
+    mfTargetPoleFolderEl.addEventListener('change', () => {
+      if (editKmzMode === 'upgrade_to_4') {
+        mfModeDesc.textContent =
+          `Pole NEW 7-2.5 dan NEW 7-3 yang dilalui jalur kabel MF (≤ toleransi jarak) dipindah ke folder ${mfTargetPoleFolderEl.value} dan disesuaikan warna/style-nya.`;
+        mfTableTitle.textContent = `Daftar Pole yang Diubah ke ${mfTargetPoleFolderEl.value}`;
+        mfResultSection.classList.add('hidden');
+      }
+    });
 
     function updateMfButtons() {
       const ready = Boolean(baseKmzFile && mfKmzFiles.length > 0);
@@ -5110,6 +5129,7 @@
         fd.append('mfKmz', f);
       }
       fd.append('toleranceMeters', document.getElementById('mfTolerance').value);
+      fd.append('targetPoleFolder', mfTargetPoleFolderEl.value);
       fd.append(
         'overrideColor',
         editKmzMode === 'mf_to_white' ? true : document.getElementById('mfOverrideColor').checked

@@ -205,10 +205,15 @@ function parseMfOptions(body = {}) {
   const toleranceMeters = parseFloat(body.toleranceMeters);
   const overrideColor =
     body.overrideColor === 'true' || body.overrideColor === true;
+  const targetPoleFolder =
+    body.targetPoleFolder === 'EXISTING POLE 7-4'
+      ? 'EXISTING POLE 7-4'
+      : 'NEW POLE 7-4';
   return {
     mode,
     toleranceMeters: Number.isFinite(toleranceMeters) ? toleranceMeters : 5.0,
     overrideColor,
+    targetPoleFolder,
     poleColor: body.poleColor || (mode === 'mf_to_white' ? '#ffffff' : '#ef4444'),
   };
 }
