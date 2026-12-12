@@ -78,6 +78,22 @@ function buildMultiFdtKml() {
   return `<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>${clusters}</Document></kml>`;
 }
 
+function buildKmlWithExistingPoleSequence() {
+  const existingPoles = Array.from({ length: 37 }, (_, index) => {
+    const longitude = ((index + 1) * 0.0001).toFixed(4);
+    return `<Placemark><name>Existing ${index + 1}</name><Point><coordinates>${longitude},0,0</coordinates></Point></Placemark>`;
+  }).join('');
+  return `<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>
+    <Folder><name>LINE-S02</name>
+      <Folder><name>FDT</name><Placemark><name>FDT-AB1</name><Point><coordinates>0,0,0</coordinates></Point></Placemark></Folder>
+      <Placemark><name>Cable S02</name><LineString><coordinates>0,0,0 0.01,0,0</coordinates></LineString></Placemark>
+      <Folder><name>EXISTING POLE 7-3</name>${existingPoles}</Folder>
+      <Folder><name>NEW POLE 7-3</name><Placemark><name>New Pole With Sling</name><Point><coordinates>0.0038,0,0</coordinates></Point></Placemark></Folder>
+      <Folder><name>SLING WIRE</name><Placemark><name>SW-36m</name><LineString><coordinates>0.00379,0.00001,0 0.00381,0.00001,0</coordinates></LineString></Placemark></Folder>
+    </Folder>
+  </Document></kml>`;
+}
+
 function readPoleNames(kmlText) {
   const doc = new DOMParser().parseFromString(kmlText, 'text/xml');
   const folders = doc.getElementsByTagName('Folder');
@@ -131,6 +147,17 @@ test('continues numbering through segments S01-S04 and subsequent FDTs', async (
   );
 });
 
+test('counts existing poles along the route when numbering a new pole after them', async () => {
+  const result = await renumberNewPoles(
+    Buffer.from(buildKmlWithExistingPoleSequence()),
+    'existing-poles.kml'
+  );
+
+  assert.equal(result.summary.sequenceAnchorCount, 37);
+  assert.equal(result.results[0].newPoleId, 'FDT-AB1-S02-038');
+  assert.equal(result.results[0].hasSlingWire, true);
+});
+
 test('numbers EXT poles with a separate sequence starting at 01', async () => {
   const result = await renumberNewPoles(
     Buffer.from(buildKml({ includeExtPoles: true })),
@@ -141,10 +168,10 @@ test('numbers EXT poles with a separate sequence starting at 01', async () => {
   assert.equal(result.summary.totalNewPoles, 3);
   assert.equal(result.summary.totalExtPoles, 2);
   assert.equal(numberedByPole.get('Pole A').newPoleId, 'FDT-AB1-S01-001');
-  assert.equal(numberedByPole.get('Old EXT 1').newPoleId, 'FDT-AB1-S01-01');
-  assert.equal(numberedByPole.get('Old EXT 2').newPoleId, 'FDT-AB1-S01-02');
+  assert.equal(numberedByPole.get('Old EXT 1').newPoleId, 'EXT.001');
+  assert.equal(numberedByPole.get('Old EXT 2').newPoleId, 'EXT.002');
   assert.equal(numberedByPole.get('Old EXT 1').poleType, 'ext');
-  assert.match(result.outputBuffer.toString('utf8'), /<name>FDT-AB1-S01-01<\/name>/);
+  assert.match(result.outputBuffer.toString('utf8'), /<name>EXT.001<\/name>/);
 });
 
 test('numbers an EXT pole with Sling Wire in the NEW POLE sequence without renaming the wire', async () => {

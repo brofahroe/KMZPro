@@ -2660,8 +2660,9 @@
           <h2 style="font-size:1.15rem;">Penomoran Ulang NEW POLE / EXT. POLE</h2>
           <p style="font-size:0.85rem; color:var(--muted);">
             Nomori pole mengikuti jalur kabel dari FDT pertama. NEW POLE mulai dari
-            <strong>001</strong>, EXT. POLE memakai urutan terpisah mulai <strong>01</strong>;
-            keduanya berlanjut dari segmen S01 sampai S04 dan ke FDT berikutnya.
+            <strong>001</strong> dengan pole existing sebagai acuan urutan. EXT. POLE memakai
+            urutan terpisah <strong>EXT.001</strong>, kecuali pole yang memiliki Sling Wire
+            mengikuti urutan NEW POLE. Urutan NEW berlanjut dari S01–S04 dan FDT berikutnya.
           </p>
         </div>
         <div class="upload-grid" style="margin-bottom:16px;">
@@ -2802,7 +2803,7 @@
 
         <div class="guide-card" style="margin-top:16px;">
           <h3>🔢 Penomoran Ulang Pole</h3>
-          <p>Di bagian Alat pada tab ini, unggah KMZ/KML yang memiliki folder <span class="guide-code">NEW POLE</span> dan/atau <span class="guide-code">EXISTING POLE / EXT. POLE</span>, FDT, serta jalur kabel. Nomor NEW POLE berformat tiga digit mulai <span class="guide-code">001</span>, sedangkan EXT. POLE memakai urutan terpisah dua digit mulai <span class="guide-code">01</span>. Pole yang memiliki Sling Wire mengikuti urutan NEW POLE. Penomoran berlanjut dari segmen S01 sampai S04 dan ke FDT berikutnya. Pole di luar toleransi tidak diubah dan dilaporkan pada preview.</p>
+          <p>Di bagian Alat pada tab ini, unggah KMZ/KML yang memiliki folder <span class="guide-code">NEW POLE</span> dan/atau <span class="guide-code">EXISTING POLE / EXT. POLE</span>, FDT, serta jalur kabel. Pole existing pada segmen ikut dihitung sebagai acuan, sehingga NEW POLE mendapat nomor sesuai posisinya di jalur (misalnya pole ke-38 menjadi <span class="guide-code">...-038</span>). Urutan berlanjut dari S01–S04 dan FDT berikutnya. EXT. POLE memakai urutan terpisah <span class="guide-code">EXT.001</span>, sedangkan EXT pole yang memiliki Sling Wire masuk urutan NEW POLE. Pole di luar toleransi tidak diubah dan dilaporkan pada preview.</p>
         </div>
 
         <div class="guide-footer">
@@ -5284,7 +5285,7 @@
         {
           label: 'Total Pole',
           value: summary.totalNewPoles + summary.totalExtPoles,
-          sub: `NEW ${summary.totalNewPoles} · EXT ${summary.totalExtPoles}`,
+          sub: `NEW ${summary.totalNewPoles} · EXT ${summary.totalExtPoles} · acuan existing ${summary.sequenceAnchorCount}`,
         },
         { label: 'Dinomerkan', value: summary.renumberedCount },
         { label: 'Sudah Sesuai', value: summary.alreadyCorrectCount },

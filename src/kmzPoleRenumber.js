@@ -84,6 +84,10 @@ function isExtPoleFolder(name) {
   );
 }
 
+function isExistingPoleFolder(name) {
+  return /^\s*\[?\s*EXISTING\s+POLE\b/i.test(name);
+}
+
 function extractLineCode(cable, index) {
   const lineLabel = cable.line && cable.line !== 'MAIN'
     ? cable.line.replace(/^(?:LINE|SEGMENT|SEG)\s*[-_: ]*/i, '')
@@ -119,7 +123,9 @@ function collectNetworkMarkers(root) {
       ? 'new'
       : isExtPoleFolder(folderName)
         ? 'ext'
-        : inheritedPoleType;
+        : isExistingPoleFolder(folderName)
+          ? 'anchor'
+          : inheritedPoleType;
 
     if (isFdtFolder(folderName)) {
       for (const placemark of getDirectChildren(folder, 'Placemark')) {
@@ -282,16 +288,18 @@ async function renumberNewPoles(buffer, filename = 'input.kmz', options = {}) {
     }
 
     if (!best || best.projection.dist > toleranceMeters) {
-      unmatched.push({
-        poleId: pole.name || '(Tanpa Nama)',
-        folder: pole.folder,
-        poleType: pole.poleType,
-        lineCode: pole.line === 'MAIN' ? '' : extractLineCode({ line: pole.line }, 0),
-        distanceMeters: best ? Math.round(best.projection.dist * 100) / 100 : null,
-        reason: best
-          ? `Jarak ke jalur terdekat melebihi toleransi ${toleranceMeters} m.`
-          : 'Tidak ditemukan jalur kabel yang cocok.',
-      });
+      if (pole.poleType !== 'anchor') {
+        unmatched.push({
+          poleId: pole.name || '(Tanpa Nama)',
+          folder: pole.folder,
+          poleType: pole.poleType,
+          lineCode: pole.line === 'MAIN' ? '' : extractLineCode({ line: pole.line }, 0),
+          distanceMeters: best ? Math.round(best.projection.dist * 100) / 100 : null,
+          reason: best
+            ? `Jarak ke jalur terdekat melebihi toleransi ${toleranceMeters} m.`
+            : 'Tidak ditemukan jalur kabel yang cocok.',
+        });
+      }
       continue;
     }
 
@@ -318,6 +326,7 @@ async function renumberNewPoles(buffer, filename = 'input.kmz', options = {}) {
   for (const slingWire of slingWires) {
     let bestMatch = null;
     for (const item of assigned) {
+      if (item.pole.poleType === 'anchor') continue;
       for (const linePoints of slingWire.lineStrings) {
         const projection = pointToLineProj(item.pole.coord, linePoints);
         if (!bestMatch || projection.dist < bestMatch.distanceMeters) {
@@ -335,13 +344,22 @@ async function renumberNewPoles(buffer, filename = 'input.kmz', options = {}) {
   const results = [];
   let renumberedCount = 0;
   const sequenceByType = { new: 0, ext: 0 };
+  let sequenceAnchorCount = 0;
   for (const item of assigned) {
+    if (item.pole.poleType === 'anchor') {
+      sequenceByType.new++;
+      sequenceAnchorCount++;
+      continue;
+    }
+
     const poleSlingWires = slingWiresByPole.get(item.pole.placemark) || [];
     const hasSlingWire = poleSlingWires.length > 0;
     const numberingType = item.pole.poleType === 'new' || hasSlingWire ? 'new' : 'ext';
     const number = ++sequenceByType[numberingType];
-    const padding = numberingType === 'ext' ? 2 : 3;
-    const newName = `${item.fdtCode}-${item.lineCode}-${String(number).padStart(padding, '0')}`;
+    const newName =
+      numberingType === 'ext'
+        ? `EXT.${String(number).padStart(3, '0')}`
+        : `${item.fdtCode}-${item.lineCode}-${String(number).padStart(3, '0')}`;
     const oldName = item.pole.name || '(Tanpa Nama)';
     const changed = oldName !== newName;
     if (changed) {
@@ -373,8 +391,10 @@ async function renumberNewPoles(buffer, filename = 'input.kmz', options = {}) {
     summary: {
       totalNewPoles: poles.filter((pole) => pole.poleType === 'new').length,
       totalExtPoles: poles.filter((pole) => pole.poleType === 'ext').length,
+      sequenceAnchorCount,
       renumberedCount,
-      alreadyCorrectCount: assigned.length - renumberedCount,
+      alreadyCorrectCount:
+        assigned.filter((item) => item.pole.poleType !== 'anchor').length - renumberedCount,
       unmatchedCount: unmatched.length,
       fdtCount: fdts.length,
       lineCount: new Set(routes.map((route) => `${route.fdtCode}\u0000${route.lineCode}`)).size,
