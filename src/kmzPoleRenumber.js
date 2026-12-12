@@ -265,18 +265,16 @@ async function renumberNewPoles(buffer, filename = 'input.kmz', options = {}) {
   }
 
   assigned.sort((a, b) =>
-    a.fdtCode.localeCompare(b.fdtCode) ||
-    a.lineCode.localeCompare(b.lineCode) ||
+    a.route.fdtIndex - b.route.fdtIndex ||
+    a.lineCode.localeCompare(b.lineCode, undefined, { numeric: true }) ||
     a.chainageMeters - b.chainageMeters
   );
 
-  const sequenceByRoute = new Map();
   const results = [];
   let renumberedCount = 0;
+  let number = 0;
   for (const item of assigned) {
-    const key = `${item.fdtCode}\u0000${item.lineCode}`;
-    const number = (sequenceByRoute.get(key) || 0) + 1;
-    sequenceByRoute.set(key, number);
+    number++;
     const newName = `${item.fdtCode}-${item.lineCode}-${String(number).padStart(3, '0')}`;
     const oldName = item.pole.name || '(Tanpa Nama)';
     const changed = oldName !== newName;

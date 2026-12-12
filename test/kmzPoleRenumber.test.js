@@ -37,6 +37,35 @@ function buildKml({ includeUnmatchedPole = false } = {}) {
     </kml>`;
 }
 
+function buildMultiFdtKml() {
+  const directions = {
+    S01: [1, 0],
+    S02: [0, 1],
+    S03: [-1, 0],
+    S04: [0, -1],
+  };
+  const clusters = [
+    { fdt: 'FDT-AB1', longitude: 0 },
+    { fdt: 'FDT-AB2', longitude: 0.02 },
+  ]
+    .map(({ fdt, longitude }) => {
+      const segments = Object.entries(directions)
+        .map(([segment, [longitudeDirection, latitudeDirection]]) => {
+          const poles = [1, 2]
+            .map((number) => {
+              const distance = number * 0.0005;
+              return `<Placemark><name>Old ${segment} Pole ${number}</name><Point><coordinates>${longitude + longitudeDirection * distance},${latitudeDirection * distance},0</coordinates></Point></Placemark>`;
+            })
+            .join('');
+          return `<Folder><name>LINE-${segment}</name><Placemark><name>${fdt}-${segment}</name><LineString><coordinates>${longitude},0,0 ${longitude + longitudeDirection * 0.005},${latitudeDirection * 0.005},0</coordinates></LineString></Placemark><Folder><name>NEW POLE</name>${poles}</Folder></Folder>`;
+        })
+        .join('');
+      return `<Folder><name>${fdt}</name><Folder><name>FDT</name><Placemark><name>${fdt}</name><Point><coordinates>${longitude},0,0</coordinates></Point></Placemark></Folder>${segments}</Folder>`;
+    })
+    .join('');
+  return `<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>${clusters}</Document></kml>`;
+}
+
 function readPoleNames(kmlText) {
   const doc = new DOMParser().parseFromString(kmlText, 'text/xml');
   const folders = doc.getElementsByTagName('Folder');
@@ -75,6 +104,20 @@ test('renumbers NEW POLE placemarks in cable order starting from the FDT', async
     'FDT-AB1-S01-002',
   ]);
   assert.match(output, /<name>Existing Pole<\/name>/);
+});
+
+test('continues numbering through segments S01-S04 and subsequent FDTs', async () => {
+  const result = await renumberNewPoles(Buffer.from(buildMultiFdtKml()), 'multi-fdt.kml');
+
+  assert.deepEqual(
+    result.results.map(({ newPoleId }) => newPoleId),
+    Array.from({ length: 16 }, (_, index) => {
+      const fdt = index < 8 ? 'FDT-AB1' : 'FDT-AB2';
+      const segment = `S${String(Math.floor((index % 8) / 2) + 1).padStart(2, '0')}`;
+      const poleNumber = String(index + 1).padStart(3, '0');
+      return `${fdt}-${segment}-${poleNumber}`;
+    })
+  );
 });
 
 test('keeps poles outside the snap tolerance unchanged and reports them', async () => {
